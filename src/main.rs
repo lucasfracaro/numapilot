@@ -116,6 +116,19 @@ enum Cmd {
         #[arg(long)]
         watermark: bool,
     },
+    /// ANR FG (Apex Neural Rendering) frame generation in Proton games with DLSS Frame Generation:
+    /// check | list | install|remove APPID|FOLDER|EXE [--proxy dxgi.dll|winmm.dll|version.dll]
+    /// [--steam] | steam-on|steam-off APPID|FOLDER|EXE (launch options; Steam closed)
+    Anr {
+        action: String,
+        target: Option<String>,
+        /// Name OptiScaler loads as (default: winmm.dll in Vulkan-only games, else dxgi.dll).
+        #[arg(long)]
+        proxy: Option<String>,
+        /// Also writes WINEDLLOVERRIDES in the game's Steam launch options (Steam must be closed).
+        #[arg(long)]
+        steam: bool,
+    },
     /// Other PCs: list | add LINK [NAME] | remove NAME | wake NAME (wakes over the network) |
     /// pull NAME [todos] (copies profiles) | backup (stores everyone's)
     Peers {
@@ -720,6 +733,193 @@ fn real_main() -> Result<()> {
                 )
             ),
         },
+        Cmd::Anr {
+            action,
+            target,
+            proxy,
+            steam,
+        } => {
+            use numapilot::anr;
+            let mark = |ok: bool| {
+                if ok {
+                    "OK     "
+                } else {
+                    numapilot::t2!("NO     ", "NÃO   ")
+                }
+            };
+            match action.as_str() {
+                "check" => {
+                    let topo = Topology::load(&cfg);
+                    for g in &topo.gpus {
+                        let (s, why) = anr::support(g);
+                        let tag = match s {
+                            anr::Support::Official => mark(true),
+                            anr::Support::Untested => numapilot::t2!("MAYBE  ", "TALVEZ "),
+                            anr::Support::No => mark(false),
+                        };
+                        println!("{tag}{} ({}): {why}", g.alias, g.pci);
+                    }
+                    println!(
+                        "{}",
+                        numapilot::t2!(
+                            "ANR FG takes the place of DLSS Frame Generation inside the game: only games that offer it, through Proton, on the card that renders the game. Not in online games (anti-cheat).",
+                            "O ANR FG entra no lugar do DLSS Frame Generation dentro do jogo: só jogos que oferecem ele, pelo Proton, na placa que renderiza o jogo. Não use em jogos online (anti-cheat)."
+                        )
+                    );
+                    return Ok(());
+                }
+                "list" => {
+                    let g = anr::games();
+                    if g.is_empty() {
+                        println!(
+                            "{}",
+                            numapilot::t2!(
+                                "ANR FG is not installed in any game (numapilot anr install APPID|FOLDER).",
+                                "O ANR FG não está instalado em nenhum jogo (numapilot anr install APPID|PASTA)."
+                            )
+                        );
+                    }
+                    for x in g {
+                        println!(
+                            "{}  {}  [{}, {}]",
+                            x.label(),
+                            x.dir.display(),
+                            x.version,
+                            x.proxy
+                        );
+                    }
+                    return Ok(());
+                }
+                "fetch" => {
+                    let d = anr::fetch(&mut |m| println!("{m}")).map_err(|e| anyhow::anyhow!(e))?;
+                    println!("{}", d.display());
+                    return Ok(());
+                }
+                _ => {}
+            }
+            let usage = numapilot::t2!(
+                "usage: numapilot anr check | list | install|remove|steam-on|steam-off APPID|FOLDER|EXE [--proxy dxgi.dll|winmm.dll|version.dll] [--steam]",
+                "use: numapilot anr check | list | install|remove|steam-on|steam-off APPID|PASTA|EXE [--proxy dxgi.dll|winmm.dll|version.dll] [--steam]"
+            );
+            let t = target.context(usage)?;
+            let dir = anr::resolve(&t).map_err(|e| anyhow::anyhow!(e))?;
+            let app = anr::steam_app_of(&dir);
+            let set_steam = |proxy: &str, on: bool| match &app {
+                Some((id, name)) => {
+                    match numapilot::steam::set_dll_override(id, proxy.trim_end_matches(".dll"), on)
+                    {
+                        Ok(_) => println!(
+                            "{}",
+                            numapilot::tf!(
+                                "Steam launch options of {} updated.",
+                                "Opções de inicialização de {} na Steam atualizadas.",
+                                name
+                            )
+                        ),
+                        Err(e) => println!("{}", numapilot::tf!("warning: {}", "aviso: {}", e)),
+                    }
+                }
+                None => println!(
+                    "{}",
+                    numapilot::t2!(
+                        "The folder is not in a Steam library: add the line to the launcher's launch options by hand.",
+                        "A pasta não está numa biblioteca da Steam: ponha a linha nas opções de inicialização do launcher à mão."
+                    )
+                ),
+            };
+            match action.as_str() {
+                "install" => {
+                    let p = anr::install(&dir, proxy.as_deref(), &mut |m| println!("{m}"))
+                        .map_err(|e| anyhow::anyhow!(e))?;
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "ANR FG {} installed in {} (OptiScaler as {}).",
+                            "ANR FG {} instalado em {} (OptiScaler como {}).",
+                            anr::VERSION,
+                            dir.display(),
+                            p
+                        )
+                    );
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "Steam launch options: {}",
+                            "Opções de inicialização na Steam: {}",
+                            anr::launch_line(&p)
+                        )
+                    );
+                    if steam {
+                        set_steam(&p, true);
+                    }
+                    println!(
+                        "{}",
+                        numapilot::t2!(
+                            "In the game turn on DLSS frame generation: ANR FG takes its place. Do not use it in online games (the anti-cheat may ban you).",
+                            "No jogo ligue a geração de quadros do DLSS: o ANR FG entra no lugar. Não use em jogos online (anti-cheat pode banir)."
+                        )
+                    );
+                    Ok(())
+                }
+                "remove" => {
+                    let p = numapilot::upscale::installed(&dir)
+                        .and_then(|m| m.anr)
+                        .unwrap_or_else(|| "dxgi.dll".into());
+                    anr::remove(&dir).map_err(|e| anyhow::anyhow!(e))?;
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "ANR FG removed from {}",
+                            "ANR FG removido de {}",
+                            dir.display()
+                        )
+                    );
+                    if steam {
+                        set_steam(&p, false);
+                    } else {
+                        println!(
+                            "{}",
+                            numapilot::tf!(
+                                "Take {} out of the game's launch options (or: numapilot anr steam-off).",
+                                "Tire {} das opções de inicialização do jogo (ou: numapilot anr steam-off).",
+                                anr::launch_line(&p)
+                            )
+                        );
+                    }
+                    Ok(())
+                }
+                "steam-on" | "steam-off" => {
+                    let p = numapilot::upscale::installed(&dir)
+                        .and_then(|m| m.anr)
+                        .or(proxy)
+                        .unwrap_or_else(|| "dxgi.dll".into());
+                    anyhow::ensure!(
+                        app.is_some(),
+                        "{}",
+                        numapilot::t2!(
+                            "the folder is not in a Steam library",
+                            "a pasta não está numa biblioteca da Steam"
+                        )
+                    );
+                    let (id, _) = app.clone().unwrap_or_default();
+                    numapilot::steam::set_dll_override(
+                        &id,
+                        p.trim_end_matches(".dll"),
+                        action == "steam-on",
+                    )
+                    .map_err(|e| anyhow::anyhow!(e))?;
+                    println!(
+                        "{}",
+                        numapilot::t2!(
+                            "Steam launch options updated.",
+                            "Opções de inicialização da Steam atualizadas."
+                        )
+                    );
+                    Ok(())
+                }
+                _ => bail!("{usage}"),
+            }
+        }
         Cmd::Upscale {
             action,
             appid,

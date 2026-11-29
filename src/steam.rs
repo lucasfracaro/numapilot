@@ -425,6 +425,75 @@ pub fn with_dxgi_override(line: &str) -> String {
     }
 }
 
+/// Adds `WINEDLLOVERRIDES="<stem>=n,b"` to launch options (into an existing WINEDLLOVERRIDES
+/// when there is one); an empty line becomes `... %command%`.
+pub fn with_dll_override(line: &str, stem: &str) -> String {
+    let entry = format!("{stem}=n,b");
+    if line.contains(&format!("{stem}=n")) {
+        return line.to_string();
+    }
+    if let Some(i) = line.find("WINEDLLOVERRIDES=\"") {
+        let at = i + "WINEDLLOVERRIDES=\"".len();
+        return format!("{}{entry};{}", &line[..at], &line[at..]);
+    }
+    let rest = if line.trim().is_empty() {
+        "%command%"
+    } else {
+        line.trim()
+    };
+    format!("WINEDLLOVERRIDES=\"{entry}\" {rest}")
+}
+
+/// Takes `<stem>=n,b` back out of launch options (and WINEDLLOVERRIDES if it is left empty).
+pub fn without_dll_override(line: &str, stem: &str) -> String {
+    let entry = format!("{stem}=n,b");
+    let mut s = line
+        .replace(&format!("WINEDLLOVERRIDES=\"{entry}\" "), "")
+        .replace(&format!("WINEDLLOVERRIDES=\"{entry}\""), "")
+        .replace(&format!("{entry};"), "")
+        .replace(&format!(";{entry}"), "");
+    s = s.trim().to_string();
+    if s == "%command%" { String::new() } else { s }
+}
+
+/// Adds (or takes out) the DLL override of game `appid` in every Steam user's launch options.
+/// Steam must be closed (it rewrites the file on exit). Returns how many users changed.
+pub fn set_dll_override(appid: &str, stem: &str, enable: bool) -> Result<usize, String> {
+    if steam_running() {
+        return Err(
+            crate::i18n::tr("Close Steam first (it rewrites this configuration on exit).").into(),
+        );
+    }
+    let mut changed = 0;
+    for path in find_localconfigs() {
+        let Ok(s) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut v = parse(&s);
+        let apps = apps_mut(&mut v);
+        if !enable && apps.get(appid).is_none() {
+            continue;
+        }
+        let app = apps.child(appid);
+        let cur = app.str("LaunchOptions").unwrap_or("").to_string();
+        let new = if enable {
+            with_dll_override(&cur, stem)
+        } else {
+            without_dll_override(&cur, stem)
+        };
+        if new == cur {
+            continue;
+        }
+        let ts = crate::history::now();
+        std::fs::write(path.with_extension(format!("vdf.numapilot-bak-{ts}")), &s)
+            .map_err(|e| format!("backup: {e}"))?;
+        app.set_str("LaunchOptions", &new);
+        std::fs::write(&path, to_string(&v)).map_err(|e| e.to_string())?;
+        changed += 1;
+    }
+    Ok(changed)
+}
+
 /// The line to paste for the game `appid`, from what Steam has for it now. None = Steam's
 /// configuration was not found.
 pub fn command_for_game(appid: &str, gpu: Option<&str>) -> Option<String> {
@@ -524,6 +593,35 @@ mod tests {
         assert_eq!(
             with_dxgi_override("WINEDLLOVERRIDES=\"dxgi=n,b\" %command%"),
             "WINEDLLOVERRIDES=\"dxgi=n,b\" %command%"
+        );
+        assert_eq!(
+            with_dll_override("", "winmm"),
+            "WINEDLLOVERRIDES=\"winmm=n,b\" %command%"
+        );
+        assert_eq!(
+            with_dll_override(
+                "WINEDLLOVERRIDES=\"version=n,b\" mangohud %command%",
+                "dxgi"
+            ),
+            "WINEDLLOVERRIDES=\"dxgi=n,b;version=n,b\" mangohud %command%"
+        );
+        assert_eq!(
+            without_dll_override(
+                "WINEDLLOVERRIDES=\"dxgi=n,b;version=n,b\" %command%",
+                "dxgi"
+            ),
+            "WINEDLLOVERRIDES=\"version=n,b\" %command%"
+        );
+        assert_eq!(
+            without_dll_override("WINEDLLOVERRIDES=\"dxgi=n,b\" %command%", "dxgi"),
+            ""
+        );
+        assert_eq!(
+            without_dll_override(
+                "WINEDLLOVERRIDES=\"dxgi=n,b\" numapilot run -- %command%",
+                "dxgi"
+            ),
+            "numapilot run -- %command%"
         );
     }
 

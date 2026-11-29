@@ -1,6 +1,7 @@
 //! numapilot-gui: graphical choice of CPU (socket) and GPU per program.
 //! The daemon maps the running programs; here you change the hardware of each one.
 
+mod anr;
 mod bg;
 mod checklist;
 mod editor;
@@ -179,6 +180,7 @@ pub(crate) enum Tab {
     Startup,
     Services,
     Tests,
+    Anr,
 }
 
 #[derive(Clone, Default)]
@@ -339,6 +341,13 @@ const TABS: &[(Tab, &str, &str, &str)] = &[
         "check",
         "Tests",
         "Manual test script, self-test and a report to send",
+    ),
+    // after the others: the tab numbers (NUMAPILOT_GUI_TAB) stay the same
+    (
+        Tab::Anr,
+        "frames",
+        "ANR",
+        "Neural frame generation (Apex) in Proton games",
     ),
 ];
 
@@ -1161,7 +1170,10 @@ impl App {
                 &[Tab::Programs, Tab::Profiles, Tab::Startup, Tab::Services],
             ),
             ("Hardware", &[Tab::Map, Tab::Gpus, Tab::Machine]),
-            (i18n::tr("Tools"), &[Tab::Lab, Tab::Llm, Tab::Stream]),
+            (
+                i18n::tr("Tools"),
+                &[Tab::Lab, Tab::Llm, Tab::Stream, Tab::Anr],
+            ),
             (i18n::tr("System"), &[Tab::Settings, Tab::Tests]),
         ];
         for (name, tabs) in groups {
@@ -2035,6 +2047,7 @@ impl App {
                 Tab::Startup => startup::ui(self, ui),
                 Tab::Services => services::ui(self, ui),
                 Tab::Tests => checklist::ui(self, ui),
+                Tab::Anr => anr::ui(self, ui),
             });
         let ctx = ui.ctx().clone();
         self.job_window(&ctx);

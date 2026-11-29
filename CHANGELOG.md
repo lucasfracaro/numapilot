@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- ANR FG (Apex Neural Rendering) frame generation: new **ANR** tab and `numapilot anr`. It lists
+  the games ANR FG is installed in (with their Steam launch line, "Put in Steam", Reinstall and
+  Remove); **+** asks for the game's `.exe` and installs it there. numapilot downloads ANR's
+  `full` package (V.B20, Apex's OptiScaler build + ANR FG) from Apex's GitHub release, checks its
+  SHA-256, picks `winmm.dll` for Vulkan-only games like ANR's installer, keeps `nr_fg.ini` on a
+  reinstall and refuses folders with another OptiScaler (numapilot's FSR 4 one has no custom
+  frame generation slot). `anr check` says per card whether ANR supports it: RX 9060 XT yes,
+  MI50 and BC-250 "should run" (not in Apex's list, untested), RX 470 no.
 - gfx906-rocm (AI server, lab, `container run`): with cards chosen by numapilot, a ROCm container
   now gets every render node plus `ROCR_VISIBLE_DEVICES` for the chosen ones. Passing only the
   chosen render nodes made ROCr 10.1 see no card at all on the server (the RX 470 is in the KFD

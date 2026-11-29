@@ -91,7 +91,7 @@ impl Route {
 }
 
 /// The card's graphics architecture ("gfx906"), from the driver or from the boards it knows.
-fn gfx_of(g: &Gpu) -> Option<String> {
+pub(crate) fn gfx_of(g: &Gpu) -> Option<String> {
     if let Some(x) = &g.gfx {
         return Some(x.clone());
     }
@@ -253,7 +253,7 @@ fn helper(name: &str) -> PathBuf {
 }
 
 /// Downloads a pinned file and keeps it only if its SHA-256 matches.
-fn download(f: &Pinned, dest: &Path) -> Result<(), String> {
+pub(crate) fn download(f: &Pinned, dest: &Path) -> Result<(), String> {
     if let Some(d) = dest.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -314,7 +314,7 @@ fn check(p: &Path, want: &str, what: &str) -> Result<(), String> {
 }
 
 /// Extracts .7z, .zip or .tar.gz with what the system has (7z, unzip, bsdtar or tar).
-fn extract(arc: &Path, dest: &Path) -> Result<(), String> {
+pub(crate) fn extract(arc: &Path, dest: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dest).map_err(|e| e.to_string())?;
     let n = arc.to_string_lossy().to_lowercase();
     let tries: Vec<Vec<String>> = if n.ends_with(".tar.gz") || n.ends_with(".tgz") {
@@ -379,7 +379,7 @@ fn sha256(p: &Path) -> Option<String> {
     })
 }
 
-fn find(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
+pub(crate) fn find(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
     for e in std::fs::read_dir(dir).ok()?.flatten() {
         let p = e.path();
         if p.is_file() && e.file_name().to_string_lossy().eq_ignore_ascii_case(name) {

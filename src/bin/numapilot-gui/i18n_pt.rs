@@ -53,6 +53,10 @@ pub const PT: &[(&str, &str)] = &[
         "Sunshine e Moonlight: jogar de outro aparelho",
     ),
     (
+        "Neural frame generation (Apex) in Proton games",
+        "Geração de quadros neural (Apex) em jogos do Proton",
+    ),
+    (
         "Other PCs, notifications, updates and virtual machine",
         "Outros PCs, avisos, atualização e máquina virtual",
     ),

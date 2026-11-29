@@ -283,6 +283,23 @@ variáveis, Vulkan 1.1+ (no vkcube 1.0 só repete quadros; testar com o `pascube
 demora ~15 s para abrir e não sai com SIGTERM). Os dois conferidos pelo `run` no servidor (jogo na
 gfx906-0, gamescope na gfx906-1). Falta: FPS real × mostrado num jogo de verdade.
 
+## ANR FG (Apex Neural Rendering, 2026-11-29)
+
+`src/anr.rs`, aba **ANR** (`src/bin/numapilot-gui/anr.rs`, pedido do Lucas: lista de jogos, `+`
+pede o .exe e instala, Remover por jogo) e `numapilot anr check|list|install|remove|steam-on|steam-off`.
+O ANR FG é um `nvngx_dlssg.dll` fechado (beta; código "coming soon"; os forks no GitHub são cópias)
+que o OptiScaler carrega no lugar do DLSS-G (`FGNvngxReplacement`, pasta em
+`OptiScaler/custom/Apex Neural Rendering FG`): só jogos com DLSS Frame Generation, pelo Proton, na
+placa do jogo (não vai para a 2ª MI50). Rede de 0,17 MB, caminhos Vulkan coopmat/dp4a/packed/
+portable (FP16) escolhidos por `path_table.json`; a tabela tem RDNA 1–4, Steam Deck e **Vega 10
+medida**, mas não a Vega 20 (MI50, 66a1) nem a BC-250 (13fe): `anr::support` diz "deve rodar".
+O OptiScaler 10.0.0-pre1 do FSR 4 não tem a substituição por pasta: instalamos o pacote `full`
+(V.B20, OptiScaler da Apex) com URL e SHA-256 fixos, manifesto do `upscale` com `anr = proxy`
+(`dxgi.dll`, ou `winmm.dll` em jogo só Vulkan, mesmo teste do install.sh deles), lista em
+`~/.config/numapilot/anr-games.txt`; recusa pasta com outro OptiScaler (inclusive o nosso do FSR 4).
+`steam::set_dll_override` grava o `WINEDLLOVERRIDES` (Steam fechada). Falta: testar num jogo
+(Spider-Man tem DLSS-G) na RX 9060 XT, BC-250 e MI50; combinar com o FSR 4 INT8.
+
 ## FSR 4 INT8 na placa do jogo (2026-11-21)
 
 `src/fsr4.rs` + modo `fsr4-int8` do `Upscale` (Ajustar → Upscaling; `numapilot upscale check` e
