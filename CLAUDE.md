@@ -296,7 +296,7 @@ medida**, mas não a Vega 20 (MI50, 66a1) nem a BC-250 (13fe): `anr::support` di
 O OptiScaler 10.0.0-pre1 do FSR 4 não tem a substituição por pasta: instalamos o pacote `full`
 (V.B20, OptiScaler da Apex) com URL e SHA-256 fixos, manifesto do `upscale` com `anr = proxy`
 (`dxgi.dll`, ou `winmm.dll` em jogo só Vulkan, mesmo teste do install.sh deles), lista em
-`~/.config/numapilot/anr-games.txt`; recusa pasta com outro OptiScaler (inclusive o nosso do FSR 4).
+`~/.config/numapilot/anr-games.txt`; recusa pasta com OptiScaler de fora; o nosso do FSR 4 é tirado antes e o do ANR entra (pedido do Lucas, 2026-11-30; o `run` avisa se o perfil ainda diz `fsr4-int8`).
 `steam::set_dll_override` grava o `WINEDLLOVERRIDES` (Steam fechada). Falta: testar num jogo
 (Spider-Man tem DLSS-G) na RX 9060 XT, BC-250 e MI50; combinar com o FSR 4 INT8.
 

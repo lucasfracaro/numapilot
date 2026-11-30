@@ -311,6 +311,15 @@ and Resizable BAR.
 - **Lab**: container with JupyterLab, VS Code (browser or the PC's own through SSH), PyCharm and a
   terminal, with PyTorch on the GPU and the data and ML libraries; lists the containers and the
   apps in each. Details in [AI and lab](#ai-and-lab).
+- **Automation: n8n + Nod**: one button turns on [n8n](https://n8n.io) (workflows) and
+  [Nod](https://github.com/n8n-io/nod) (n8n's open-source AI agent, which builds and tests n8n
+  workflows) in containers, then "Open" buttons for each web page (the Nod button copies its access
+  token). Nothing starts at boot (`--restart no`, and a Compose override with `restart: "no"` for
+  Nod). n8n runs on Docker or Podman; Nod needs Docker Engine 25+ with Compose v2 and is built from
+  its repository the first time. When both run on Docker, Nod reaches n8n at `http://n8n:5678`.
+  Without Docker, an **Install Docker** button opens a terminal that installs `docker`,
+  `docker-compose` and `docker-buildx`, turns on `docker.socket` (Docker starts only when used)
+  and adds you to the `docker` group. CLI: `numapilot automation up|down|update|status|token|install-docker`.
 - **Data science (Jupyter + conda)**: a light stand-in for Anaconda on any PC with Podman or
   Docker: the `quay.io/jupyter/datascience-notebook` image (JupyterLab, conda and mamba, pandas,
   scikit-learn, matplotlib, statsmodels..., R and Julia). Your folder (default `~/datasci`) is
@@ -601,8 +610,8 @@ teach numapilot about special boards.
 - **ANR FG** (Apex Neural Rendering, closed beta): neural frame generation that takes the place of
   DLSS Frame Generation in Proton games that offer it, on the game's card. The **ANR** tab lists
   the games it is in; **+** asks for the game's `.exe`, downloads ANR's package from Apex's GitHub
-  release (SHA-256 checked, with their OptiScaler build) and copies it there; **Remove** restores
-  the folder. Supported by Apex on RDNA 1–4, Steam Deck, RTX 20+/GTX 16 and Arc; MI50 (Vega 20)
+  release (SHA-256 checked, with their OptiScaler build) and copies it there (numapilot's FSR 4 in that game
+  is removed first); **Remove** restores the folder. Supported by Apex on RDNA 1–4, Steam Deck, RTX 20+/GTX 16 and Arc; MI50 (Vega 20)
   and BC-250 are not in their list but should run (untested). CLI: `numapilot anr check | list |
   install|remove APPID|FOLDER|EXE [--steam]`.
 - **FPS optimizer**: tests settings (cores, sockets, cards) each time the game starts, measures 60 s

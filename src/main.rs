@@ -96,6 +96,10 @@ enum Cmd {
     },
     /// Community recipes: show | update [URL] (update with sudo)
     Recipes { action: String, url: Option<String> },
+    /// n8n + Nod (n8n's AI agent) in containers, only started by hand:
+    /// up | down | update | status | token | install-docker
+    #[command(alias = "automacao")]
+    Automation { action: String },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
     /// up [--dir FOLDER] | down | update | status | url |
     /// spyder (environment ds on the PC with Spyder + menu shortcut) | open-spyder | env-file
@@ -687,6 +691,47 @@ fn real_main() -> Result<()> {
                     )
                 ),
             }
+        }
+        Cmd::Automation { action } => {
+            use numapilot::automation::{self, State};
+            let mut log = |m: &str| println!("{m}");
+            let r = match action.as_str() {
+                "up" | "on" => automation::up(&mut log, false),
+                "down" | "off" => automation::down(&mut log),
+                "update" => automation::update(&mut log),
+                "install-docker" => automation::install_docker(),
+                "token" => {
+                    let t = automation::nod_token().context(numapilot::i18n::tr(
+                        "Nod is not installed yet (numapilot automation up)",
+                    ))?;
+                    println!("{t}");
+                    Ok(())
+                }
+                "status" => {
+                    let st = automation::status();
+                    let show = |s: State| match s {
+                        State::Running => numapilot::i18n::tr("running"),
+                        State::Stopped => numapilot::t2!("stopped", "parado"),
+                        State::Missing => numapilot::i18n::tr("not installed"),
+                        State::NoEngine => numapilot::i18n::tr("unavailable"),
+                    };
+                    println!("n8n: {}  {}", show(st.n8n), automation::n8n_url());
+                    println!(
+                        "Nod: {}  {}",
+                        show(st.nod),
+                        automation::nod_url(st.nod_port)
+                    );
+                    if let Some(n) = st.nod_note {
+                        println!("     {n}");
+                    }
+                    Ok(())
+                }
+                _ => Err(numapilot::i18n::tr(
+                    "usage: numapilot automation up | down | update | status | token | install-docker",
+                )
+                .to_string()),
+            };
+            r.map_err(|e| anyhow::anyhow!(e))
         }
         Cmd::Datasci { action, dir } => {
             use numapilot::datasci::{self, State};
@@ -2947,7 +2992,16 @@ fn cmd_run(
                 .and_then(|r| numapilot::upscale::exe_dir(&r))
                 .and_then(|d| numapilot::upscale::installed(&d))
         });
-        if u.mode == "fsr4-int8" {
+        let anr_here = matches!(&inst, Some(Some(i)) if i.anr.is_some());
+        if u.mode == "fsr4-int8" && anr_here {
+            eprintln!(
+                "{}",
+                numapilot::t2!(
+                    "numapilot: ANR FG replaced FSR 4 in this game's folder (ANR tab); the game upscales with its own upscaler",
+                    "numapilot: o ANR FG substituiu o FSR 4 na pasta deste jogo (aba ANR); o jogo amplia com o upscaler dele"
+                )
+            );
+        } else if u.mode == "fsr4-int8" {
             // FSR 4 runs inside the game, on the card that renders it
             if let Some(g) = d.gpus.first() {
                 let mesa = numapilot::recipes::mesa_version();

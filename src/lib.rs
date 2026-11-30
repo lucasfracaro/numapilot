@@ -3,6 +3,7 @@ pub mod acer;
 pub mod aiapps;
 pub mod anr;
 pub mod apps;
+pub mod automation;
 pub mod autostart;
 pub mod backup;
 pub mod bench;
