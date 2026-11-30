@@ -23,6 +23,7 @@ pub mod decide;
 pub mod desktop;
 pub mod doctor;
 pub mod driver;
+pub mod dsenv;
 pub mod energy;
 pub mod fans;
 pub mod fgbench;

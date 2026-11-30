@@ -2496,4 +2496,25 @@ pub const PT: &[(&str, &str)] = &[
         "Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm).",
         "O curso pede um ambiente? No Terminal: conda create -n mba python=3.12 pandas ipykernel, depois conda activate mba e python -m ipykernel install --user --name mba (aparece como kernel no JupyterLab). Para deep learning na GPU, use o laboratório acima (PyTorch com ROCm).",
     ),
+    ("Spyder on the PC:", "Spyder no PC:"),
+    ("ready", "pronto"),
+    ("not prepared", "não preparado"),
+    ("Update Spyder", "Atualizar Spyder"),
+    ("Prepare Spyder", "Preparar Spyder"),
+    (
+        "Creates or updates the conda environment \"ds\" on the PC (Python, Spyder, pandas, scikit-learn, matplotlib...) with micromamba, mamba or conda, and a \"Spyder (ds)\" shortcut in the menu that opens in the folder above. No Anaconda needed.",
+        "Cria ou atualiza o ambiente conda \"ds\" no PC (Python, Spyder, pandas, scikit-learn, matplotlib...) com micromamba, mamba ou conda, e um atalho \"Spyder (ds)\" no menu que abre na pasta acima. Não precisa do Anaconda.",
+    ),
+    ("Preparing Spyder", "Preparando o Spyder"),
+    ("Open Spyder", "Abrir Spyder"),
+    (
+        "prepare with a new container",
+        "preparar junto com um container novo",
+    ),
+    ("Copy environment file", "Copiar arquivo do ambiente"),
+    (
+        "environment.yml for another PC: micromamba create -n ds -f environment.yml",
+        "environment.yml para outro PC: micromamba create -n ds -f environment.yml",
+    ),
+    ("Environment file copied", "Arquivo do ambiente copiado"),
 ];

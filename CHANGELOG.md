@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Data science: **Spyder on the PC** (`src/dsenv.rs`). "Prepare Spyder" / `numapilot datasci
+  spyder` creates or updates the conda environment `ds` from `~/.config/numapilot/datasci-env.yml`
+  (Python 3.12, Spyder, ipykernel, JupyterLab, pandas, NumPy, SciPy, scikit-learn, statsmodels,
+  matplotlib, seaborn, plotly, openpyxl...; conda-forge only) with micromamba, mamba or conda, in
+  that order; without any it downloads the static micromamba to `~/.local/bin`. Writes a "Spyder
+  (ds)" menu shortcut that opens in the course folder. A new data science container prepares it
+  too (checkbox "prepare with a new container", `SPYDER=0` in `datasci.env` turns it off).
+  `numapilot datasci env-file` prints the environment file for other PCs; `open-spyder` opens it.
 - Lab and containers tab: **Automation: n8n + Nod**. "Create and turn on" starts n8n (container
   `numapilot-n8n`, data in the `numapilot-n8n` volume, port 5678 on 127.0.0.1) and Nod, n8n's
   open-source AI agent (cloned to `~/.local/share/numapilot/comunidade/nod` and started with its
