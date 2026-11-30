@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- ANR tab: installing ANR FG in a game that has numapilot's FSR 4 OptiScaler now removes that
+  first and puts ANR's in its place (it used to refuse the folder). `run` says so when the
+  profile still asks for FSR 4 INT8.
 - ANR FG (Apex Neural Rendering) frame generation: new **ANR** tab and `numapilot anr`. It lists
   the games ANR FG is installed in (with their Steam launch line, "Put in Steam", Reinstall and
   Remove); **+** asks for the game's `.exe` and installs it there. numapilot downloads ANR's
