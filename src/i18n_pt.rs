@@ -1728,7 +1728,20 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("not created yet", "ainda não criado"),
     (
-        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
-        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url",
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | open-spyder | env-file",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | open-spyder | env-file",
+    ),
+    ("not prepared", "não preparado"),
+    (
+        "No micromamba, mamba or conda: downloading micromamba to ~/.local/bin",
+        "Sem micromamba, mamba ou conda: baixando o micromamba para ~/.local/bin",
+    ),
+    (
+        "the environment was not created",
+        "o ambiente não foi criado",
+    ),
+    (
+        "Spyder is not prepared yet",
+        "O Spyder ainda não foi preparado",
     ),
 ];

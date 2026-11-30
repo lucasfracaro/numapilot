@@ -317,8 +317,13 @@ and Resizable BAR.
   `work` in Jupyter; conda environments and kernels live in the `numapilot-datasci-home` volume
   and survive updates. JupyterLab on `127.0.0.1:8890` with a token; buttons to open it, copy the
   server address (VS Code, PyCharm) and open a terminal for the course's `conda` commands. Only
-  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. CLI:
-  `numapilot datasci up [--dir FOLDER]|down|update|status|url`.
+  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. **Spyder on
+  the PC**: "Prepare Spyder" creates the conda environment `ds` (Python 3.12, Spyder, pandas,
+  scikit-learn, matplotlib, seaborn, statsmodels..., conda-forge only) with micromamba, mamba or
+  conda (micromamba is downloaded to `~/.local/bin` when none is installed, no sudo) and a "Spyder
+  (ds)" menu shortcut that opens in the course folder; by default it is also prepared when the
+  container is created. "Copy environment file" / `numapilot datasci env-file` gives the same
+  environment for another PC. CLI: `numapilot datasci up [--dir FOLDER]|down|update|status|url|spyder|open-spyder|env-file`.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"

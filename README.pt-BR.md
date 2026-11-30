@@ -307,8 +307,13 @@ link PCIe e Resizable BAR.
   no Jupyter; ambientes conda e kernels ficam no volume `numapilot-datasci-home` e sobrevivem às
   atualizações. JupyterLab em `127.0.0.1:8890` com token; botões para abrir, copiar o endereço do
   servidor (VS Code, PyCharm) e abrir um terminal para os comandos `conda` do curso. Só roda quando
-  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. CLI:
-  `numapilot datasci up [--dir PASTA]|down|update|status|url`.
+  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. **Spyder no PC**:
+  "Preparar Spyder" cria o ambiente conda `ds` (Python 3.12, Spyder, pandas, scikit-learn,
+  matplotlib, seaborn, statsmodels..., só conda-forge) com micromamba, mamba ou conda (sem nenhum,
+  baixa o micromamba para `~/.local/bin`, sem sudo) e um atalho "Spyder (ds)" no menu que abre na
+  pasta do curso; por padrão também é preparado quando o container é criado. "Copiar arquivo do
+  ambiente" / `numapilot datasci env-file` dá o mesmo ambiente para outro PC. CLI:
+  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|open-spyder|env-file`.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do

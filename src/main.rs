@@ -97,7 +97,8 @@ enum Cmd {
     /// Community recipes: show | update [URL] (update with sudo)
     Recipes { action: String, url: Option<String> },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
-    /// up [--dir FOLDER] | down | update | status | url
+    /// up [--dir FOLDER] | down | update | status | url |
+    /// spyder (environment ds on the PC with Spyder + menu shortcut) | open-spyder | env-file
     #[command(alias = "ciencia-dados")]
     Datasci {
         action: String,
@@ -702,6 +703,12 @@ fn real_main() -> Result<()> {
                     println!("{}", datasci::url());
                     Ok(())
                 }
+                "spyder" => numapilot::dsenv::setup(&mut log),
+                "open-spyder" => numapilot::dsenv::open(),
+                "env-file" => {
+                    print!("{}", numapilot::dsenv::ENV_YML);
+                    Ok(())
+                }
                 "status" => {
                     let st = datasci::status();
                     let state = match st.state {
@@ -719,10 +726,19 @@ fn real_main() -> Result<()> {
                             st.dir.unwrap_or_else(datasci::dir).display()
                         )
                     );
+                    let e = numapilot::dsenv::status();
+                    println!(
+                        "Spyder ({}): {}",
+                        numapilot::dsenv::ENV,
+                        match (&e.env, e.spyder) {
+                            (Some(p), true) => p.display().to_string(),
+                            _ => numapilot::i18n::tr("not prepared").to_string(),
+                        }
+                    );
                     Ok(())
                 }
                 _ => Err(numapilot::i18n::tr(
-                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | open-spyder | env-file",
                 )
                 .to_string()),
             };

@@ -107,16 +107,17 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Last status of the data science container, read in a thread (it runs podman/docker).
-static DATASCI: Mutex<Option<(Instant, Option<datasci::Status>, bool)>> = Mutex::new(None);
+type DsStatus = (datasci::Status, numapilot::dsenv::Status);
+static DATASCI: Mutex<Option<(Instant, Option<DsStatus>, bool)>> = Mutex::new(None);
 
-fn datasci_status(ctx: &egui::Context) -> Option<datasci::Status> {
+fn datasci_status(ctx: &egui::Context) -> Option<DsStatus> {
     let mut g = DATASCI.lock().ok()?;
     let (at, st, busy) = g.get_or_insert((Instant::now() - Duration::from_secs(60), None, false));
     if !*busy && at.elapsed() > Duration::from_secs(4) {
         *busy = true;
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let s = datasci::status();
+            let s = (datasci::status(), numapilot::dsenv::status());
             if let Ok(mut g) = DATASCI.lock() {
                 *g = Some((Instant::now(), Some(s), false));
             }
@@ -137,7 +138,9 @@ fn datasci_refresh() {
 
 fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
     use datasci::State;
-    let st = datasci_status(ui.ctx());
+    let both = datasci_status(ui.ctx());
+    let env = both.as_ref().map(|b| b.1.clone());
+    let st = both.map(|b| b.0);
     let state = st.as_ref().map(|s| s.state);
     let running = state == Some(State::Running);
     let created = matches!(state, Some(State::Running | State::Stopped));
@@ -247,6 +250,48 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                     app.toast(e, false);
                 }
             });
+        });
+        // ---- Spyder on the PC (environment ds) ----
+        ui.add_space(4.0);
+        let spyder = env.as_ref().is_some_and(|e| e.spyder);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(crate::i18n::tr("Spyder on the PC:")).strong());
+            let (t, c) = match &env {
+                Some(e) if e.spyder => (crate::i18n::tr("ready"), crate::theme::ok()),
+                Some(_) => (crate::i18n::tr("not prepared"), Color32::GRAY),
+                None => ("…", Color32::GRAY),
+            };
+            ui.label(RichText::new(t).color(c));
+            if ui
+                .button(if spyder { crate::i18n::tr("Update Spyder") } else { crate::i18n::tr("Prepare Spyder") })
+                .on_hover_text(crate::i18n::tr("Creates or updates the conda environment \"ds\" on the PC (Python, Spyder, pandas, scikit-learn, matplotlib...) with micromamba, mamba or conda, and a \"Spyder (ds)\" shortcut in the menu that opens in the folder above. No Anaconda needed."))
+                .clicked()
+                && datasci::set_dir(&folder).is_ok()
+            {
+                app.start_job(crate::i18n::tr("Preparing Spyder"), cli("spyder"));
+                datasci_refresh();
+            }
+            if ui.add_enabled(spyder, egui::Button::new(crate::i18n::tr("Open Spyder"))).clicked()
+                && let Err(e) = numapilot::dsenv::open()
+            {
+                app.toast(e, false);
+            }
+            let mut auto = datasci::spyder_with_container();
+            if ui
+                .checkbox(&mut auto, crate::i18n::tr("prepare with a new container"))
+                .changed()
+                && let Err(e) = datasci::set_spyder_with_container(auto)
+            {
+                app.toast(e, false);
+            }
+            if ui
+                .button(crate::i18n::tr("Copy environment file"))
+                .on_hover_text(crate::i18n::tr("environment.yml for another PC: micromamba create -n ds -f environment.yml"))
+                .clicked()
+            {
+                ui.ctx().copy_text(numapilot::dsenv::ENV_YML.to_string());
+                app.toast(crate::i18n::tr("Environment file copied"), true);
+            }
         });
         ui.label(
             RichText::new(crate::i18n::tr("Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm)."))

@@ -294,7 +294,27 @@ pub fn up(log: &mut dyn FnMut(&str)) -> Result<(), String> {
         dir.display()
     ));
     log(&format!("JupyterLab: {}", url()));
+    // A new container also prepares Spyder on the PC (environment `ds`) unless turned off.
+    if spyder_with_container()
+        && !crate::dsenv::manager().is_some_and(|m| crate::dsenv::spyder_ready(&m))
+        && let Err(e) = crate::dsenv::setup(log)
+    {
+        log(&crate::tf!(
+            "Spyder was not prepared: {}",
+            "O Spyder não foi preparado: {}",
+            e
+        ));
+    }
     Ok(())
+}
+
+/// Prepare Spyder (environment `ds` on the PC) when the container is created (default yes).
+pub fn spyder_with_container() -> bool {
+    setting("SPYDER").is_none_or(|v| v.trim() != "0")
+}
+
+pub fn set_spyder_with_container(on: bool) -> Result<(), String> {
+    save_setting("SPYDER", if on { "1" } else { "0" })
 }
 
 pub fn down(log: &mut dyn FnMut(&str)) -> Result<(), String> {
