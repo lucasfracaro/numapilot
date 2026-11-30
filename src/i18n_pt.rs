@@ -1721,4 +1721,14 @@ pub const PT: &[(&str, &str)] = &[
         "could not compute the SHA-256 (sha256sum)",
         "não consegui calcular o SHA-256 (sha256sum)",
     ),
+    ("empty folder", "pasta vazia"),
+    (
+        "Creating the data science container (downloads about 2 GB the first time)",
+        "Criando o container de ciência de dados (baixa uns 2 GB na primeira vez)",
+    ),
+    ("not created yet", "ainda não criado"),
+    (
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url",
+    ),
 ];

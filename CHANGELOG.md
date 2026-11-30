@@ -5,6 +5,15 @@
 - ANR tab: installing ANR FG in a game that has numapilot's FSR 4 OptiScaler now removes that
   first and puts ANR's in its place (it used to refuse the folder). `run` says so when the
   profile still asks for FSR 4 INT8.
+- Lab and containers tab: **Data science (Jupyter + conda)**, a light alternative to installing
+  Anaconda. "Create and turn on" runs `quay.io/jupyter/datascience-notebook` as
+  `numapilot-datasci` (Podman or Docker, `--restart no`, JupyterLab on `127.0.0.1:8890` with a
+  token saved in `~/.config/numapilot/datasci.env`). The chosen folder (default `~/datasci`) is
+  mounted as `work`; the container's home is the `numapilot-datasci-home` volume and new conda
+  environments go to `~/.conda/envs` there, so they survive "Update". Podman maps the user to
+  jovyan (`--userns keep-id:uid=1000,gid=100`); Docker uses `NB_UID`/`NB_GID` when the user is not
+  1000. Buttons: Open JupyterLab, Copy server address, Terminal. CLI:
+  `numapilot datasci up [--dir FOLDER]|down|update|status|url` (alias `ciencia-dados`).
 - ANR FG (Apex Neural Rendering) frame generation: new **ANR** tab and `numapilot anr`. It lists
   the games ANR FG is installed in (with their Steam launch line, "Put in Steam", Reinstall and
   Remove); **+** asks for the game's `.exe` and installs it there. numapilot downloads ANR's

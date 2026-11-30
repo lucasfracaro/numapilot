@@ -17,6 +17,7 @@ pub mod corebench;
 pub mod cpuctl;
 pub mod ctl;
 pub mod daemon;
+pub mod datasci;
 pub mod decide;
 pub mod desktop;
 pub mod doctor;
