@@ -320,10 +320,21 @@ and Resizable BAR.
   Without Docker, an **Install Docker** button opens a terminal that installs `docker`,
   `docker-compose` and `docker-buildx`, turns on `docker.socket` (Docker starts only when used)
   and adds you to the `docker` group. CLI: `numapilot automation up|down|update|status|token|install-docker`.
+- **Data science (Jupyter + conda)**: a light stand-in for Anaconda on any PC with Podman or
+  Docker: the `quay.io/jupyter/datascience-notebook` image (JupyterLab, conda and mamba, pandas,
+  scikit-learn, matplotlib, statsmodels..., R and Julia). Your folder (default `~/datasci`) is
+  `work` in Jupyter; conda environments and kernels live in the `numapilot-datasci-home` volume
+  and survive updates. JupyterLab on `127.0.0.1:8890` with a token; buttons to open it, copy the
+  server address (VS Code, PyCharm) and open a terminal for the course's `conda` commands. Only
+  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. CLI:
+  `numapilot datasci up [--dir FOLDER]|down|update|status|url`.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"
-  chooses whether the server comes back by itself or only runs when started.
+  chooses whether the server comes back by itself or only runs when started. **CPU models**:
+  Indra OCR, Parakeet Redux (speech to text), EmbeddingGemma 2 and Pocket TTS, each installed
+  in its own Python environment and started by a button as a local page + API (never at login),
+  with its socket, cores, hyper-threading and priority.
 - **Streaming**: turns on Sunshine and picks the GPU and the encoder (VA-API, NVENC, Quick Sync or
   software).
 
@@ -454,6 +465,12 @@ inside gamescope, with its SDL backend and a config of numapilot's own in
 `lsfg-vk` branch (Properties → Betas); `numapilot lsfg` (and the panel in Adjust → Presentation
 and in Settings) shows what is missing and installs it from the AUR (`lsfg-vk`) in a terminal.
 Its settings: `lsfg-vk-ui` or `~/.config/lsfg-vk/conf.toml`.
+Two more frame generators that need no Lossless Scaling, the ones GOverlay installs (Frame
+Generation tab), also in the Presentation block, both inside the game on its card: **MAKO FG**
+(MAKO Renderer, open model, 2–5×, started through its `mako-launch` with an environment-only
+profile) and **afmf-linux** (AMD Fluid Motion Frames style 2× from the picture, off under the
+minimum base FPS). numapilot only finds their Vulkan layers and sets their variables; it ships
+none of them. `numapilot upscale check` shows which are installed.
 
 ## AI and lab
 
@@ -585,6 +602,13 @@ teach numapilot about special boards.
   with DLSS, FSR 2+ or XeSS. With two cards, combine it with the presentation block: the game
   upscales on its card and lsfg-vk ("Lossless Scaling on the output card") generates frames on the
   other. No DLL is kept in this repository: numapilot downloads them from their projects.
+- **ANR FG** (Apex Neural Rendering, closed beta): neural frame generation that takes the place of
+  DLSS Frame Generation in Proton games that offer it, on the game's card. The **ANR** tab lists
+  the games it is in; **+** asks for the game's `.exe`, downloads ANR's package from Apex's GitHub
+  release (SHA-256 checked, with their OptiScaler build) and copies it there; **Remove** restores
+  the folder. Supported by Apex on RDNA 1–4, Steam Deck, RTX 20+/GTX 16 and Arc; MI50 (Vega 20)
+  and BC-250 are not in their list but should run (untested). CLI: `numapilot anr check | list |
+  install|remove APPID|FOLDER|EXE [--steam]`.
 - **FPS optimizer**: tests settings (cores, sockets, cards) each time the game starts, measures 60 s
   with MangoHud and picks the best (favoring the 1% low).
 - **From the phone**: lists the Steam games with **Open** and **Start Sunshine**; with Wake-on-LAN

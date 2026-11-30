@@ -1,5 +1,7 @@
 //! numapilot: chooses NUMA socket, memory and GPU for each program.
 pub mod acer;
+pub mod aiapps;
+pub mod anr;
 pub mod apps;
 pub mod automation;
 pub mod autostart;
@@ -16,6 +18,7 @@ pub mod corebench;
 pub mod cpuctl;
 pub mod ctl;
 pub mod daemon;
+pub mod datasci;
 pub mod decide;
 pub mod desktop;
 pub mod doctor;
@@ -63,6 +66,7 @@ pub mod undervolt;
 pub mod upscale;
 pub mod util;
 pub mod vkbench;
+pub mod vklayers;
 pub mod vm;
 pub mod watch;
 pub mod web;

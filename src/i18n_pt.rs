@@ -1603,6 +1603,22 @@ pub const PT: &[(&str, &str)] = &[
         "a geração de quadros do numapilot faz só 2×: usando 2×",
     ),
     ("RIFE v4 lite (planned)", "RIFE v4 lite (planejado)"),
+    (
+        "MAKO FG on the game's card (open model, no Lossless Scaling needed)",
+        "MAKO FG na placa do jogo (modelo aberto, sem precisar do Lossless Scaling)",
+    ),
+    (
+        "afmf-linux on the game's card (AMD Fluid Motion Frames style, 2×)",
+        "afmf-linux na placa do jogo (no estilo do AMD Fluid Motion Frames, 2×)",
+    ),
+    (
+        "mako-launch was not found: MAKO is loaded by its variables only (layer order not guaranteed)",
+        "mako-launch não encontrado: o MAKO é carregado só pelas variáveis (ordem das camadas não garantida)",
+    ),
+    (
+        "afmf-linux makes 2× only: using 2×",
+        "o afmf-linux faz só 2×: usando 2×",
+    ),
     ("lsfg-vk is not installed", "lsfg-vk não instalado"),
     (
         "Lossless Scaling is not installed through Steam (app 993090)",
@@ -1633,8 +1649,8 @@ pub const PT: &[(&str, &str)] = &[
         "FSR 4 INT8 com a DLL do BC250 FSR4 (produto escalar INT8 em hardware, ondas de 32)",
     ),
     (
-        "FSR 4 INT8 with the wave64 rebuild of the BC250 FSR4 DLL (INT8 dot product in hardware)",
-        "FSR 4 INT8 com a versão wave64 da DLL do BC250 FSR4 (produto escalar INT8 em hardware)",
+        "FSR 4 INT8 on wave64 (AMD's 4.0.2 by default, or the 4.1.1 rebuilds with --dll): the 4.1.1 rebuild looked worse than native on the MI50 (Spider-Man, 1440p); compare with the game's upscaler",
+        "FSR 4 INT8 em wave64 (a 4.0.2 da AMD por padrão, ou as 4.1.1 recompiladas com --dll): a 4.1.1 recompilada ficou pior que a imagem nativa na MI50 (Spider-Man, 1440p); compare com o upscaler do jogo",
     ),
     (
         "FSR 4 INT8 with the wave64 DLL, without an INT8 dot product: works, but costs about 5 ms per frame at 1080p",
@@ -1656,6 +1672,22 @@ pub const PT: &[(&str, &str)] = &[
     (
         "downloading NVIDIA's DLSS DLL (OptiScaler offers DLSS to the game through it)",
         "baixando a DLL do DLSS da NVIDIA (o OptiScaler oferece o DLSS ao jogo por ela)",
+    ),
+    (
+        "FSR 4.0.2 INT8 (AMD's leaked build)",
+        "FSR 4.0.2 INT8 (versão vazada da AMD)",
+    ),
+    (
+        "FSR 4.1.1 rebuilt for Vega (fsr4-gfx803)",
+        "FSR 4.1.1 recompilado para Vega (fsr4-gfx803)",
+    ),
+    (
+        "FSR 4.1.1 rebuilt for wave64 (fsr4-gfx803 bc250)",
+        "FSR 4.1.1 recompilado para wave64 (fsr4-gfx803 bc250)",
+    ),
+    (
+        "downloading the FSR 4.0.2 INT8 DLL",
+        "baixando a DLL do FSR 4.0.2 INT8",
     ),
     (
         "downloading the wave64 FSR 4 DLL (fsr4-gfx803)",
@@ -1749,5 +1781,15 @@ pub const PT: &[(&str, &str)] = &[
     (
         "the Docker installation failed (see the messages above)",
         "a instalação do Docker falhou (veja as mensagens acima)",
+    ),
+    ("empty folder", "pasta vazia"),
+    (
+        "Creating the data science container (downloads about 2 GB the first time)",
+        "Criando o container de ciência de dados (baixa uns 2 GB na primeira vez)",
+    ),
+    ("not created yet", "ainda não criado"),
+    (
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url",
     ),
 ];

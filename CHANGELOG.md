@@ -12,6 +12,70 @@
   Without Docker, "Install Docker" opens a terminal that installs `docker`, `docker-compose` and
   `docker-buildx`, enables `docker.socket` (Docker starts only when used) and adds the user to the
   `docker` group. CLI: `numapilot automation up|down|update|status|token|install-docker`.
+- Lab and containers tab: **Data science (Jupyter + conda)**, a light alternative to installing
+  Anaconda. "Create and turn on" runs `quay.io/jupyter/datascience-notebook` as
+  `numapilot-datasci` (Podman or Docker, `--restart no`, JupyterLab on `127.0.0.1:8890` with a
+  token saved in `~/.config/numapilot/datasci.env`). The chosen folder (default `~/datasci`) is
+  mounted as `work`; the container's home is the `numapilot-datasci-home` volume and new conda
+  environments go to `~/.conda/envs` there, so they survive "Update". Podman maps the user to
+  jovyan (`--userns keep-id:uid=1000,gid=100`); Docker uses `NB_UID`/`NB_GID` when the user is not
+  1000. Buttons: Open JupyterLab, Copy server address, Terminal. CLI:
+  `numapilot datasci up [--dir FOLDER]|down|update|status|url` (alias `ciencia-dados`).
+- ANR FG (Apex Neural Rendering) frame generation: new **ANR** tab and `numapilot anr`. It lists
+  the games ANR FG is installed in (with their Steam launch line, "Put in Steam", Reinstall and
+  Remove); **+** asks for the game's `.exe` and installs it there. numapilot downloads ANR's
+  `full` package (V.B20, Apex's OptiScaler build + ANR FG) from Apex's GitHub release, checks its
+  SHA-256, picks `winmm.dll` for Vulkan-only games like ANR's installer, keeps `nr_fg.ini` on a
+  reinstall and refuses folders with another OptiScaler (numapilot's FSR 4 one has no custom
+  frame generation slot). `anr check` says per card whether ANR supports it: RX 9060 XT yes,
+  MI50 and BC-250 "should run" (not in Apex's list, untested), RX 470 no.
+- gfx906-rocm (AI server, lab, `container run`): with cards chosen by numapilot, a ROCm container
+  now gets every render node plus `ROCR_VISIBLE_DEVICES` for the chosen ones. Passing only the
+  chosen render nodes made ROCr 10.1 see no card at all on the server (the RX 470 is in the KFD
+  topology), so llama.cpp silently ran on the CPU at ~5 tok/s.
+- AI server tab: each model has one button. ▶ starts it and stays grey while the model loads
+  (GPU: until llama.cpp answers; CPU: until its port opens), then turns into a red ■ that stops
+  and unloads it. The saved models' "edit" and "delete" come right after the name and the row
+  scrolls sideways (they were cut off on a Full HD screen).
+- AI server, saved models: the model loaded now shows a ⏹ button that stops the server, and the
+  ▶ of another saved model works while the server runs (stops the current one, starts that one).
+- Presentation block: two more frame generators, the ones GOverlay offers, inside the game on its
+  card: "mako" (MAKO Renderer's open MAKO FG, 2–5×, through `mako-launch` with
+  `MAKO_ENV=1`, MangoHud counting only the game's frames) and "afmf" (afmf-linux, 2×,
+  `AFMF_GAMESCOPE=1`, the block's minimum base FPS as `AFMF_MIN_FPS`). Both keep lsfg-vk out of
+  the game. Found by their Vulkan layer manifests (`vklayers`); `upscale check` lists them.
+  Tested on the server (MI50 gfx906-0 game, gamescope on gfx906-1): both generate.
+- AI programs: a card holding a ROCm compute process's model (256 MiB or more of its VRAM,
+  read from /sys/class/kfd) is taken back from a "low" level set by another tool within 5 s,
+  like the cards of profiled programs. LACT puts "low" back on both MI50s at every DRM event,
+  and llama.cpp split across them keeps each card busy only half the time, so it decoded at
+  859 MHz core / 350 MHz memory.
+- FSR 4 on wave64 cards (MI50/Vega) now installs AMD's FSR 4.0.2 INT8 build by default (pinned
+  copy kept by fsr4-gfx803, SHA-256 checked); `upscale install … --fsr4 --dll vega|fork` picks
+  the 4.1.1 rebuilds instead. Each DLL is cached in its own folder.
+- The Steam launch line numapilot writes (`steam command`, the profile panel) forces graphics with
+  the card (`--gpu CARD --use graphics`), and `numapilot run` turns Proton's xalia off for Steam
+  games (`PROTON_USE_XALIA=0`, unless already set): it also reads the controller and Spider-Man
+  lost D-pad and trigger input on the server.
+- Small screens: the side menu, the top cards, the Streaming tab and the windows that had none
+  now scroll, and scroll bars are always shown (egui hid them until the mouse was over them).
+  The theme row stays at the bottom of the menu when it fits.
+- Programs: a Steam game is named after Steam's own game name, and never after one of Wine's
+  helpers (Spider-Man showed up as `xalia.exe`).
+- AI server tab scrolls: with several saved and CPU models the bottom of the tab was out of
+  reach.
+- FSR 4 INT8 is no longer suggested for Vega 20 (MI50): tested in Spider-Man at 1440p it looked
+  worse than native. It can still be chosen and installed.
+- AI server tab: **CPU models** (`src/aiapps.rs`, `packaging/ai-apps/server.py`). Indra OCR
+  (photos/PDFs to text), Parakeet Redux (speech to text), EmbeddingGemma 2 (OpenAI-compatible
+  embeddings) and Pocket TTS (text to speech, Portuguese voice) get an Install button (Python
+  venv in `~/.local/share/numapilot/ai-apps/`, CPU-only PyTorch, model download) and a start
+  button that runs a small local server with a test page as a transient `systemd-run --user`
+  unit: socket (`NUMAMask`), physical cores and hyper-threading (`CPUAffinity`, thread
+  variables) and priority (`Nice`) per model, saved in `~/.config/gfx906-lab/ai-apps.toml`.
+  Nothing is enabled, so none of them starts at login. Tested on the server pinned to socket 1
+  (4 cores; 2 for TTS): OCR 0.2 s per image, speech to text ~11x real time, embeddings 0.09 s,
+  Portuguese speech at ~2x real time.
 - Hot GPU warning (tray, phone notification, web panel, Graphics cards tab colours): each sensor
   (edge, junction/hotspot, memory) is compared with its own critical temperature from the driver
   (`tempN_crit`) minus 10 °C, and the text names the sensor ("junction 95 °C (critical 105 °C)").

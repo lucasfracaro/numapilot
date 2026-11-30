@@ -231,6 +231,39 @@ fn is_tool(name: &str) -> bool {
     .any(|t| name.contains(t))
 }
 
+/// Name of an installed Steam game, from a list read again at most once a minute (for labels
+/// shown every refresh).
+pub fn game_name(appid: &str) -> Option<String> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    type Cache = Option<(Instant, std::collections::HashMap<String, String>)>;
+    static CACHE: Mutex<Cache> = Mutex::new(None);
+    let mut c = CACHE.lock().ok()?;
+    let stale = c
+        .as_ref()
+        .is_none_or(|(t, m)| !m.contains_key(appid) && t.elapsed() > Duration::from_secs(60));
+    if stale {
+        *c = Some((Instant::now(), installed_games().into_iter().collect()));
+    }
+    c.as_ref().and_then(|(_, m)| m.get(appid).cloned())
+}
+
+/// Wine/Proton's own programs, which run next to every game (never the game's name).
+pub const WINE_HELPERS: [&str; 12] = [
+    "xalia.exe",
+    "explorer.exe",
+    "services.exe",
+    "winedevice.exe",
+    "rpcss.exe",
+    "svchost.exe",
+    "plugplay.exe",
+    "tabtip.exe",
+    "steam.exe",
+    "conhost.exe",
+    "start.exe",
+    "crs-handler.exe",
+];
+
 /// (appid, name) of the installed games (without Proton/runtimes).
 pub fn installed_games() -> Vec<(String, String)> {
     let mut v = Vec::new();
@@ -362,6 +395,11 @@ pub fn command_for(opt: &str, gpu: Option<&str>) -> String {
                 break;
             }
         }
+        // a forced card is for the game's graphics (an MI50 alone would mean ROCm compute)
+        if !words.contains(&"--use") && gpu.is_some() {
+            words.insert(i + 1, "graphics");
+            words.insert(i + 1, "--use");
+        }
         if let Some(g) = gpu {
             words.insert(i + 1, g);
             words.insert(i + 1, "--gpu");
@@ -385,6 +423,75 @@ pub fn with_dxgi_override(line: &str) -> String {
     } else {
         format!("WINEDLLOVERRIDES=\"dxgi=n,b\" {line}")
     }
+}
+
+/// Adds `WINEDLLOVERRIDES="<stem>=n,b"` to launch options (into an existing WINEDLLOVERRIDES
+/// when there is one); an empty line becomes `... %command%`.
+pub fn with_dll_override(line: &str, stem: &str) -> String {
+    let entry = format!("{stem}=n,b");
+    if line.contains(&format!("{stem}=n")) {
+        return line.to_string();
+    }
+    if let Some(i) = line.find("WINEDLLOVERRIDES=\"") {
+        let at = i + "WINEDLLOVERRIDES=\"".len();
+        return format!("{}{entry};{}", &line[..at], &line[at..]);
+    }
+    let rest = if line.trim().is_empty() {
+        "%command%"
+    } else {
+        line.trim()
+    };
+    format!("WINEDLLOVERRIDES=\"{entry}\" {rest}")
+}
+
+/// Takes `<stem>=n,b` back out of launch options (and WINEDLLOVERRIDES if it is left empty).
+pub fn without_dll_override(line: &str, stem: &str) -> String {
+    let entry = format!("{stem}=n,b");
+    let mut s = line
+        .replace(&format!("WINEDLLOVERRIDES=\"{entry}\" "), "")
+        .replace(&format!("WINEDLLOVERRIDES=\"{entry}\""), "")
+        .replace(&format!("{entry};"), "")
+        .replace(&format!(";{entry}"), "");
+    s = s.trim().to_string();
+    if s == "%command%" { String::new() } else { s }
+}
+
+/// Adds (or takes out) the DLL override of game `appid` in every Steam user's launch options.
+/// Steam must be closed (it rewrites the file on exit). Returns how many users changed.
+pub fn set_dll_override(appid: &str, stem: &str, enable: bool) -> Result<usize, String> {
+    if steam_running() {
+        return Err(
+            crate::i18n::tr("Close Steam first (it rewrites this configuration on exit).").into(),
+        );
+    }
+    let mut changed = 0;
+    for path in find_localconfigs() {
+        let Ok(s) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let mut v = parse(&s);
+        let apps = apps_mut(&mut v);
+        if !enable && apps.get(appid).is_none() {
+            continue;
+        }
+        let app = apps.child(appid);
+        let cur = app.str("LaunchOptions").unwrap_or("").to_string();
+        let new = if enable {
+            with_dll_override(&cur, stem)
+        } else {
+            without_dll_override(&cur, stem)
+        };
+        if new == cur {
+            continue;
+        }
+        let ts = crate::history::now();
+        std::fs::write(path.with_extension(format!("vdf.numapilot-bak-{ts}")), &s)
+            .map_err(|e| format!("backup: {e}"))?;
+        app.set_str("LaunchOptions", &new);
+        std::fs::write(&path, to_string(&v)).map_err(|e| e.to_string())?;
+        changed += 1;
+    }
+    Ok(changed)
 }
 
 /// The line to paste for the game `appid`, from what Steam has for it now. None = Steam's
@@ -475,7 +582,7 @@ mod tests {
         let o = "DRI_PRIME=pci-0000_09_00_0 MESA_VK_DEVICE_SELECT=pci-0000_09_00_0 mangohud %command% -skip DRI_PRIME=x";
         assert_eq!(
             command_for(o, Some("gfx906-0")),
-            "mangohud numapilot run --gpu gfx906-0 -- %command% -skip DRI_PRIME=x"
+            "mangohud numapilot run --gpu gfx906-0 --use graphics -- %command% -skip DRI_PRIME=x"
         );
         // without a forced card the user's choice stays
         assert!(command_for(o, None).starts_with("DRI_PRIME=pci-0000_09_00_0 MESA_VK"));
@@ -486,6 +593,35 @@ mod tests {
         assert_eq!(
             with_dxgi_override("WINEDLLOVERRIDES=\"dxgi=n,b\" %command%"),
             "WINEDLLOVERRIDES=\"dxgi=n,b\" %command%"
+        );
+        assert_eq!(
+            with_dll_override("", "winmm"),
+            "WINEDLLOVERRIDES=\"winmm=n,b\" %command%"
+        );
+        assert_eq!(
+            with_dll_override(
+                "WINEDLLOVERRIDES=\"version=n,b\" mangohud %command%",
+                "dxgi"
+            ),
+            "WINEDLLOVERRIDES=\"dxgi=n,b;version=n,b\" mangohud %command%"
+        );
+        assert_eq!(
+            without_dll_override(
+                "WINEDLLOVERRIDES=\"dxgi=n,b;version=n,b\" %command%",
+                "dxgi"
+            ),
+            "WINEDLLOVERRIDES=\"version=n,b\" %command%"
+        );
+        assert_eq!(
+            without_dll_override("WINEDLLOVERRIDES=\"dxgi=n,b\" %command%", "dxgi"),
+            ""
+        );
+        assert_eq!(
+            without_dll_override(
+                "WINEDLLOVERRIDES=\"dxgi=n,b\" numapilot run -- %command%",
+                "dxgi"
+            ),
+            "numapilot run -- %command%"
         );
     }
 
@@ -593,18 +729,18 @@ mod tests {
         assert_eq!(command_for("", None), "numapilot run -- %command%");
         assert_eq!(
             command_for("", Some("gfx906-1")),
-            "numapilot run --gpu gfx906-1 -- %command%"
+            "numapilot run --gpu gfx906-1 --use graphics -- %command%"
         );
         // keeps the variables and wrappers the game already had
         assert_eq!(
             command_for("RADV_DEBUG=nodcc mangohud %command%", Some("gfx906-0")),
-            "RADV_DEBUG=nodcc mangohud numapilot run --gpu gfx906-0 -- %command%"
+            "RADV_DEBUG=nodcc mangohud numapilot run --gpu gfx906-0 --use graphics -- %command%"
         );
         // a card chosen before is replaced, or removed
         let had = "A=1 numapilot run --gpu gfx906-0 -- mangohud %command% -arg";
         assert_eq!(
             command_for(had, Some("gfx803-0")),
-            "A=1 numapilot run --gpu gfx803-0 -- mangohud %command% -arg"
+            "A=1 numapilot run --gpu gfx803-0 --use graphics -- mangohud %command% -arg"
         );
         assert_eq!(
             command_for(had, None),

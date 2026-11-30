@@ -376,6 +376,10 @@ pub struct Installed {
     /// FSR 4 INT8 route of the upscaler DLL that came along (`fsr4::Route::id`), if any.
     #[serde(default)]
     pub fsr4: Option<String>,
+    /// ANR FG (Apex Neural Rendering) came with this OptiScaler: the name OptiScaler loads as
+    /// ("dxgi.dll", "winmm.dll"), see `crate::anr`.
+    #[serde(default)]
+    pub anr: Option<String>,
 }
 
 const MANIFEST: &str = ".numapilot-optiscaler.json";
@@ -473,6 +477,7 @@ pub fn install_from(dir: &Path, ver: &str, root: &Path, int8: bool) -> Result<In
         files,
         had_dxgi,
         fsr4: None,
+        anr: None,
     };
     save_manifest(dir, &m)?;
     Ok(m)

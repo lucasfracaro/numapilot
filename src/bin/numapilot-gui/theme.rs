@@ -186,6 +186,13 @@ pub fn install(ctx: &egui::Context) {
             sp.window_margin = Margin::same(14);
             sp.menu_margin = Margin::same(8);
             sp.combo_width = 140.0;
+            // scroll bars always visible (egui hides them until hovered): on a short screen
+            // it has to be obvious that there is more below
+            sp.scroll = egui::style::ScrollStyle {
+                bar_width: 8.0,
+                floating_allocated_width: 8.0,
+                ..egui::style::ScrollStyle::thin()
+            };
 
             let v = &mut s.visuals;
             v.panel_fill = p.bg;
@@ -804,6 +811,11 @@ pub fn glyph(p: &egui::Painter, r: Rect, name: &str, c: Color32) {
             line((1.5, 11.0), (14.5, 11.0));
             p.circle_filled(at(5.5, 5.0), 2.3, c);
             p.circle_filled(at(10.5, 11.0), 2.3, c);
+        }
+        // two frames, one behind the other (frame generation)
+        "frames" => {
+            boxr(1.5, 1.5, 10.5, 9.5, 2);
+            boxr(5.5, 6.5, 14.5, 14.5, 2);
         }
         "check" => {
             boxr(1.5, 1.5, 14.5, 14.5, 3);

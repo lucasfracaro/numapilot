@@ -271,6 +271,34 @@ gerados (reset da fila de compute, o gamescope perde o device, o desktop fica). 
 (`nodcc` também falhou), nem as escritas da camada na imagem extra (`noimage` falhou), nem
 corrida entre threads (tudo na thread gamescope-xwm); sem geração e com 6 imagens ficou limpo.
 Chaves de diagnóstico em `NUMAPILOT_UPSCALE_FG_TEST`. Causa ainda aberta.
+Geradores do GOverlay (2026-11-27, `src/vklayers.rs`): motores `mako` e `afmf` do bloco, no jogo.
+O GOverlay (GPL-3, Pascal; o `bgmod` dele monta as variáveis) instalou no servidor, em
+~/.local/share/vulkan/implicit_layer.d: MAKO Renderer 5.0 (+ ~/.local/bin/mako-launch), afmf-linux
+1.3.1, vkBasalt, vkSumi, vkNemu. Nada copiado do GOverlay: só as variáveis documentadas. MAKO:
+`MAKO_ENV=1` + `MAKO_MULTIPLIER` etc. (valores 0/1; "false" não pega), atrás do `mako-launch`
+(isola a WSI do gamescope, ordena MangoHud com `MAKO_MANGOHUD_REAL_FRAMES=1`); "cross-GPU
+unsupported" (gpu = a do jogo). O escalonador do MAKO (`ENABLE_MAKO_SPATIAL_SCALING`) **não liga
+no gamescope aninhado** ("gamescope-wsi-surface-unproven"), por isso ficou fora. afmf-linux: só
+variáveis, Vulkan 1.1+ (no vkcube 1.0 só repete quadros; testar com o `pascube` do GOverlay, que
+demora ~15 s para abrir e não sai com SIGTERM). Os dois conferidos pelo `run` no servidor (jogo na
+gfx906-0, gamescope na gfx906-1). Falta: FPS real × mostrado num jogo de verdade.
+
+## ANR FG (Apex Neural Rendering, 2026-11-29)
+
+`src/anr.rs`, aba **ANR** (`src/bin/numapilot-gui/anr.rs`, pedido do Lucas: lista de jogos, `+`
+pede o .exe e instala, Remover por jogo) e `numapilot anr check|list|install|remove|steam-on|steam-off`.
+O ANR FG é um `nvngx_dlssg.dll` fechado (beta; código "coming soon"; os forks no GitHub são cópias)
+que o OptiScaler carrega no lugar do DLSS-G (`FGNvngxReplacement`, pasta em
+`OptiScaler/custom/Apex Neural Rendering FG`): só jogos com DLSS Frame Generation, pelo Proton, na
+placa do jogo (não vai para a 2ª MI50). Rede de 0,17 MB, caminhos Vulkan coopmat/dp4a/packed/
+portable (FP16) escolhidos por `path_table.json`; a tabela tem RDNA 1–4, Steam Deck e **Vega 10
+medida**, mas não a Vega 20 (MI50, 66a1) nem a BC-250 (13fe): `anr::support` diz "deve rodar".
+O OptiScaler 10.0.0-pre1 do FSR 4 não tem a substituição por pasta: instalamos o pacote `full`
+(V.B20, OptiScaler da Apex) com URL e SHA-256 fixos, manifesto do `upscale` com `anr = proxy`
+(`dxgi.dll`, ou `winmm.dll` em jogo só Vulkan, mesmo teste do install.sh deles), lista em
+`~/.config/numapilot/anr-games.txt`; recusa pasta com outro OptiScaler (inclusive o nosso do FSR 4).
+`steam::set_dll_override` grava o `WINEDLLOVERRIDES` (Steam fechada). Falta: testar num jogo
+(Spider-Man tem DLSS-G) na RX 9060 XT, BC-250 e MI50; combinar com o FSR 4 INT8.
 
 ## FSR 4 INT8 na placa do jogo (2026-11-21)
 
@@ -291,7 +319,18 @@ Testado na BC-250 (2026-11-21, 40 CUs, Proton 11.0, Spider-Man Remastered com DL
 `WINEDLLOVERRIDES="dxgi=n,b" %command%`): marca d'água "FSR4-I8 UPSCALE 4.1.1R12" aparece (FSR 4
 INT8 rodando), GPU sem reset. Mas a VRAM da BIOS é só 512 MB (desktop usa ~316 MB): 71 erros
 `amdgpu_dm_plane_helper_prepare_fb: Failed to pin framebuffer: -ENOMEM` em 3,5 min. Falta: FPS
-(MangoHud), testar sem DLSS para ver se o ENOMEM é do FSR 4, UMA maior na BIOS; MI50 num jogo DX12.
+(MangoHud), testar sem DLSS para ver se o ENOMEM é do FSR 4, UMA maior na BIOS.
+MI50 (2026-11-25, Spider-Man 1440p, gfx906-0, FSR do jogo em Qualidade → FSR 4 wave64): roda, mas
+a imagem ficou pior que a nativa (17 FPS no menu de pausa); sem FSR 4 ficou melhor. Tirado das
+sugestões do gfx906 na receita. `run` pela Steam agora conta como gráfico (`SteamAppId`), senão a
+Wave64 agora usa por padrão a DLL **4.0.2 INT8** da AMD (pedido do Lucas, 2026-11-25; cópia fixa no
+commit 6aa7c33 do fsr4-gfx803, SHA-256 fixo); `--dll vega|fork` escolhe as 4.1.1 recompiladas
+(`fsr4::WAVE64_DLLS`, cache em `dll-wave64-<id>`). Falta comparar 4.0.2 × IGTI no servidor.
+MI50 nomeada só recebia ROCm.
+Controle no Spider-Man do servidor (2026-11-25): direcional/gatilhos falhando eram o DualSense com
+5% de bateria no Bluetooth ("DualSense input CRC's check failed") mais o xalia do Proton lendo o
+controle; o `run` agora põe `PROTON_USE_XALIA=0` em jogos da Steam e o `steam command` gera
+`--gpu X --use graphics`. Com isso e o IGTI do jogo, o Lucas achou "muito bom".
 
 ## Capturas do README
 

@@ -1,6 +1,7 @@
 //! numapilot-gui: graphical choice of CPU (socket) and GPU per program.
 //! The daemon maps the running programs; here you change the hardware of each one.
 
+mod anr;
 mod bg;
 mod checklist;
 mod editor;
@@ -82,9 +83,14 @@ fn group_rows(rows: &[Row]) -> Vec<Group> {
                 .min()
                 .unwrap_or(rs[0].pid);
             let label = if steam {
-                rs.iter()
-                    .find(|r| r.comm.to_lowercase().ends_with(".exe"))
-                    .map(|r| r.comm.clone())
+                // the game's name from Steam; else its .exe, never one of Wine's helpers (xalia.exe
+                // used to win because the game's own row read 0 cores)
+                let exe = |r: &&&Row| {
+                    let c = r.comm.to_lowercase();
+                    c.ends_with(".exe") && !numapilot::steam::WINE_HELPERS.contains(&c.as_str())
+                };
+                numapilot::steam::game_name(&key["steam:".len()..])
+                    .or_else(|| rs.iter().find(exe).map(|r| r.comm.clone()))
                     .unwrap_or_else(|| rs[0].label.clone())
             } else {
                 rs.iter()
@@ -174,6 +180,7 @@ pub(crate) enum Tab {
     Startup,
     Services,
     Tests,
+    Anr,
 }
 
 #[derive(Clone, Default)]
@@ -335,6 +342,13 @@ const TABS: &[(Tab, &str, &str, &str)] = &[
         "Tests",
         "Manual test script, self-test and a report to send",
     ),
+    // after the others: the tab numbers (NUMAPILOT_GUI_TAB) stay the same
+    (
+        Tab::Anr,
+        "frames",
+        "ANR",
+        "Neural frame generation (Apex) in Proton games",
+    ),
 ];
 
 pub(crate) struct App {
@@ -413,6 +427,10 @@ pub(crate) struct App {
     pub(crate) models: Option<Vec<(String, u64)>>,
     pub(crate) llm_presets: Option<Vec<numapilot::labcfg::LlmPreset>>,
     pub(crate) llm_preset_name: String,
+    pub(crate) ai_apps: Option<Vec<numapilot::aiapps::AiApp>>,
+    /// CPU models: when last read, which are running, which answer on their port (loaded).
+    pub(crate) ai_running: (Option<std::time::Instant>, Vec<bool>, Vec<bool>),
+    pub(crate) ai_edit: Option<usize>,
     ctx: egui::Context,
     pub(crate) groups: Vec<Group>,
     profiles: Profiles,
@@ -586,6 +604,9 @@ impl App {
             models: None,
             llm_presets: None,
             llm_preset_name: String::new(),
+            ai_apps: None,
+            ai_running: (None, Vec::new(), Vec::new()),
+            ai_edit: None,
             ctx,
             groups: vec![],
             profiles: Profiles::default(),
@@ -1101,8 +1122,9 @@ impl App {
     }
 
     /// Side menu.
-    fn nav(&mut self, ui: &mut egui::Ui) {
+    fn nav(&mut self, ui: &mut egui::Ui, height: f32) {
         let p = theme::pal(ui);
+        let top = ui.min_rect().top();
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);
@@ -1148,7 +1170,10 @@ impl App {
                 &[Tab::Programs, Tab::Profiles, Tab::Startup, Tab::Services],
             ),
             ("Hardware", &[Tab::Map, Tab::Gpus, Tab::Machine]),
-            (i18n::tr("Tools"), &[Tab::Lab, Tab::Llm, Tab::Stream]),
+            (
+                i18n::tr("Tools"),
+                &[Tab::Lab, Tab::Llm, Tab::Stream, Tab::Anr],
+            ),
             (i18n::tr("System"), &[Tab::Settings, Tab::Tests]),
         ];
         for (name, tabs) in groups {
@@ -1171,8 +1196,12 @@ impl App {
                 ui.add_space(1.0);
             }
         }
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-            ui.add_space(6.0);
+        // theme row: pushed to the bottom when there is room, right after the tabs otherwise
+        const THEME_ROW: f32 = 52.0;
+        let used = ui.min_rect().bottom() - top;
+        ui.add_space((height - used - THEME_ROW).max(10.0));
+        {
+            ui.label(RichText::new(i18n::tr("Theme")).size(11.5).color(p.weak));
             let mut pref = ui.ctx().options(|o| o.theme_preference);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -1191,8 +1220,8 @@ impl App {
                     }
                 }
             });
-            ui.label(RichText::new(i18n::tr("Theme")).size(11.5).color(p.weak));
-        });
+            ui.add_space(6.0);
+        }
     }
 
     /// Top: page title, service state and the live meters.
@@ -1944,7 +1973,14 @@ impl App {
                     .fill(p.nav)
                     .inner_margin(egui::Margin::symmetric(12, 14)),
             )
-            .show(ui, |ui| self.nav(ui));
+            .show(ui, |ui| {
+                // scrolls on short screens; the theme row stays at the bottom when it fits
+                let h = ui.available_height();
+                egui::ScrollArea::vertical()
+                    .id_salt("nav_scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.nav(ui, h));
+            });
         egui::Panel::top("top")
             .show_separator_line(false)
             .frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin {
@@ -1953,7 +1989,17 @@ impl App {
                 top: 16,
                 bottom: 10,
             }))
-            .show(ui, |ui| self.header(ui));
+            .show(ui, |ui| {
+                // many cards (2 sockets + 3 GPUs) wrap into rows: never more than ~40% of a
+                // short screen, the rest scrolls
+                let max = (ui.ctx().content_rect().height() * 0.4).max(120.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("top_scroll")
+                    .max_height(max)
+                    // the panel keeps last frame's height: let it grow up to `max`
+                    .min_scrolled_height(max)
+                    .show(ui, |ui| self.header(ui));
+            });
         // Floating notice (goes away by itself)
         if let Some((m, ok, t)) = &self.toast
             && t.elapsed() < Duration::from_secs(8)
@@ -2001,6 +2047,7 @@ impl App {
                 Tab::Startup => startup::ui(self, ui),
                 Tab::Services => services::ui(self, ui),
                 Tab::Tests => checklist::ui(self, ui),
+                Tab::Anr => anr::ui(self, ui),
             });
         let ctx = ui.ctx().clone();
         self.job_window(&ctx);

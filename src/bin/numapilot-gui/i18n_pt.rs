@@ -53,6 +53,10 @@ pub const PT: &[(&str, &str)] = &[
         "Sunshine e Moonlight: jogar de outro aparelho",
     ),
     (
+        "Neural frame generation (Apex) in Proton games",
+        "Geração de quadros neural (Apex) em jogos do Proton",
+    ),
+    (
         "Other PCs, notifications, updates and virtual machine",
         "Outros PCs, avisos, atualização e máquina virtual",
     ),
@@ -2347,6 +2351,47 @@ pub const PT: &[(&str, &str)] = &[
         "Com duas placas: o jogo amplia na placa dele e o lsfg-vk gera os quadros na outra (bloco de apresentação, gerador \"Lossless Scaling na placa de saída\", upscaling \"nenhum\").",
     ),
     // AI server: saved models
+    // AI server: CPU models
+    ("CPU models", "Modelos de CPU"),
+    (
+        "Small models that run on the processor, each with a local page and API. They only start when you click; choose the socket, cores and priority of each one.",
+        "Modelos pequenos que rodam no processador, cada um com página e API locais. Só sobem quando você clica; escolha o socket, os núcleos e a prioridade de cada um.",
+    ),
+    ("all sockets", "todos os sockets"),
+    ("all cores", "todos os núcleos"),
+    ("settings", "ajustes"),
+    ("log", "log"),
+    ("Socket", "Socket"),
+    (
+        "Physical cores; 0 = all of the chosen sockets",
+        "Núcleos físicos; 0 = todos dos sockets escolhidos",
+    ),
+    ("hyper-threading", "hyper-threading"),
+    (
+        "0 = normal, 19 = lowest (gives way to everything else)",
+        "0 = normal, 19 = a mais baixa (dá lugar a todo o resto)",
+    ),
+    (
+        "Changes apply the next time it starts.",
+        "As mudanças valem a partir da próxima vez que ele subir.",
+    ),
+    ("Add a CPU model...", "Adicionar modelo de CPU..."),
+    (
+        "Text from photos, scans and PDFs",
+        "Texto de fotos, digitalizações e PDFs",
+    ),
+    (
+        "Speech to text (Portuguese included)",
+        "Fala para texto (inclui português)",
+    ),
+    (
+        "Text embeddings for search and sorting (OpenAI-compatible API)",
+        "Embeddings de texto para busca e triagem (API compatível com a da OpenAI)",
+    ),
+    (
+        "Text to speech (Portuguese voice \"rafael\")",
+        "Texto para fala (voz em português \"rafael\")",
+    ),
     ("Saved models", "Modelos salvos"),
     (
         "None yet: choose the model and settings below, give it a name and click \"Save as a saved model\".",
@@ -2356,7 +2401,6 @@ pub const PT: &[(&str, &str)] = &[
         "Start the AI server with this model",
         "Iniciar o servidor de IA com este modelo",
     ),
-    ("Stop the AI server first", "Pare o servidor de IA antes"),
     (
         "The model file is not in the models folder",
         "O arquivo do modelo não está na pasta de modelos",
@@ -2416,5 +2460,40 @@ pub const PT: &[(&str, &str)] = &[
     (
         "Installing Docker in the terminal",
         "Instalando o Docker no terminal",
+    ),
+    (
+        "Data science (Jupyter + conda)",
+        "Ciência de dados (Jupyter + conda)",
+    ),
+    (
+        "Instead of installing Anaconda: JupyterLab with conda and mamba, Python (pandas, NumPy, scikit-learn, matplotlib, seaborn, statsmodels...), R and Julia in a container. Your notebooks stay in the folder below (\"work\" in Jupyter). It only runs when you turn it on here.",
+        "No lugar de instalar o Anaconda: JupyterLab com conda e mamba, Python (pandas, NumPy, scikit-learn, matplotlib, seaborn, statsmodels...), R e Julia num container. Seus notebooks ficam na pasta abaixo (\"work\" no Jupyter). Só roda quando você liga aqui.",
+    ),
+    ("Folder:", "Pasta:"),
+    (
+        "New folder: \"Apply folder\" recreates the container with it (conda environments are kept).",
+        "Pasta nova: \"Aplicar pasta\" recria o container com ela (os ambientes conda ficam).",
+    ),
+    ("Turning data science off", "Desligando a ciência de dados"),
+    ("Apply folder", "Aplicar pasta"),
+    ("Turning data science on", "Ligando a ciência de dados"),
+    (
+        "New image (Jupyter, Python, R...). Your folder, conda environments and kernels are kept; packages installed in the base environment are not.",
+        "Imagem nova (Jupyter, Python, R...). Sua pasta, os ambientes conda e os kernels ficam; pacotes instalados no ambiente base não.",
+    ),
+    ("Updating data science", "Atualizando a ciência de dados"),
+    ("Copy server address", "Copiar endereço do servidor"),
+    (
+        "For VS Code (Select Kernel → Existing Jupyter Server) or PyCharm",
+        "Para o VS Code (Select Kernel → Existing Jupyter Server) ou o PyCharm",
+    ),
+    ("Jupyter address copied", "Endereço do Jupyter copiado"),
+    (
+        "conda and mamba commands of the course work here",
+        "os comandos conda e mamba do curso funcionam aqui",
+    ),
+    (
+        "Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm).",
+        "O curso pede um ambiente? No Terminal: conda create -n mba python=3.12 pandas ipykernel, depois conda activate mba e python -m ipykernel install --user --name mba (aparece como kernel no JupyterLab). Para deep learning na GPU, use o laboratório acima (PyTorch com ROCm).",
     ),
 ];

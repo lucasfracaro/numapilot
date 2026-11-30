@@ -100,11 +100,165 @@ pub fn gfx(args: &[&str]) -> Vec<String> {
     v
 }
 
+// ---------- data science (Jupyter + conda) ----------
+
+use numapilot::datasci;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// Last status of the data science container, read in a thread (it runs podman/docker).
+static DATASCI: Mutex<Option<(Instant, Option<datasci::Status>, bool)>> = Mutex::new(None);
+
+fn datasci_status(ctx: &egui::Context) -> Option<datasci::Status> {
+    let mut g = DATASCI.lock().ok()?;
+    let (at, st, busy) = g.get_or_insert((Instant::now() - Duration::from_secs(60), None, false));
+    if !*busy && at.elapsed() > Duration::from_secs(4) {
+        *busy = true;
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let s = datasci::status();
+            if let Ok(mut g) = DATASCI.lock() {
+                *g = Some((Instant::now(), Some(s), false));
+            }
+            ctx.request_repaint();
+        });
+    }
+    st.clone()
+}
+
+/// Reads the status again soon after a button (the job changes it).
+fn datasci_refresh() {
+    if let Ok(mut g) = DATASCI.lock()
+        && let Some((at, _, _)) = g.as_mut()
+    {
+        *at = Instant::now() - Duration::from_secs(60);
+    }
+}
+
+fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
+    use datasci::State;
+    let st = datasci_status(ui.ctx());
+    let state = st.as_ref().map(|s| s.state);
+    let running = state == Some(State::Running);
+    let created = matches!(state, Some(State::Running | State::Stopped));
+    let cli = |a: &str| vec![sibling("numapilot"), "datasci".into(), a.into()];
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal_wrapped(|ui| {
+            crate::theme::title(ui, crate::i18n::tr("Data science (Jupyter + conda)"));
+            let (t, c) = match state {
+                Some(State::Running) => (crate::i18n::tr("running"), crate::theme::ok()),
+                Some(State::Stopped) => (crate::t2!("stopped", "parado"), Color32::GRAY),
+                Some(State::Missing) => (crate::i18n::tr("not created yet"), Color32::GRAY),
+                Some(State::NoEngine) => (crate::i18n::tr("no podman/docker"), crate::theme::err()),
+                None => ("…", Color32::GRAY),
+            };
+            ui.label(RichText::new(t).color(c));
+            ui.label(RichText::new(datasci::IMAGE).weak().small());
+        });
+        ui.label(RichText::new(crate::i18n::tr("Instead of installing Anaconda: JupyterLab with conda and mamba, Python (pandas, NumPy, scikit-learn, matplotlib, seaborn, statsmodels...), R and Julia in a container. Your notebooks stay in the folder below (\"work\" in Jupyter). It only runs when you turn it on here.")).weak());
+        if state == Some(State::NoEngine) {
+            ui.label(crate::i18n::tr("Install podman:  sudo pacman -S podman"));
+        }
+        // Folder: edited here, saved (and the container recreated) on "Turn on".
+        let id = egui::Id::unique("datasci-dir");
+        let mut folder: String = ui.data_mut(|d| {
+            d.get_temp_mut_or_insert_with(id, || datasci::dir().to_string_lossy().into_owned())
+                .clone()
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(crate::i18n::tr("Folder:"));
+            ui.add(egui::TextEdit::singleline(&mut folder).desired_width(280.0));
+            if ui.button(crate::i18n::tr("Open folder")).clicked() {
+                let p = datasci::expand(folder.trim(), &home());
+                let _ = std::fs::create_dir_all(&p);
+                let _ = open_url(&p.to_string_lossy());
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(id, folder.clone()));
+        let made_with = st.as_ref().and_then(|s| s.dir.clone());
+        let wanted = datasci::expand(folder.trim(), &home());
+        let moved = created && made_with.as_ref().is_some_and(|d| *d != wanted);
+        if moved {
+            ui.label(
+                RichText::new(crate::i18n::tr("New folder: \"Apply folder\" recreates the container with it (conda environments are kept)."))
+                    .small()
+                    .color(crate::theme::warn()),
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            let save = |app: &mut App| match datasci::set_dir(&folder) {
+                Ok(_) => true,
+                Err(e) => {
+                    app.toast(e, false);
+                    false
+                }
+            };
+            if running && !moved {
+                if ui.button(crate::i18n::tr("Turn off")).clicked() {
+                    app.start_job(crate::i18n::tr("Turning data science off"), cli("down"));
+                    datasci_refresh();
+                }
+            } else if ui
+                .add_enabled(
+                    state != Some(State::NoEngine),
+                    egui::Button::new(if moved {
+                        crate::i18n::tr("Apply folder")
+                    } else if created {
+                        crate::i18n::tr("Turn on")
+                    } else {
+                        crate::i18n::tr("Create and turn on (slow the 1st time)")
+                    }),
+                )
+                .clicked()
+                && save(app)
+            {
+                app.start_job(crate::i18n::tr("Turning data science on"), cli("up"));
+                datasci_refresh();
+            }
+            if ui
+                .add_enabled(created, egui::Button::new(crate::i18n::tr("Update")))
+                .on_hover_text(crate::i18n::tr("New image (Jupyter, Python, R...). Your folder, conda environments and kernels are kept; packages installed in the base environment are not."))
+                .clicked()
+                && save(app)
+            {
+                app.start_job(crate::i18n::tr("Updating data science"), cli("update"));
+                datasci_refresh();
+            }
+        });
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(crate::i18n::tr("Open:")).strong());
+            ui.add_enabled_ui(running, |ui| {
+                if ui.button("JupyterLab").clicked() {
+                    let _ = open_url(&datasci::url());
+                }
+                if ui
+                    .button(crate::i18n::tr("Copy server address"))
+                    .on_hover_text(crate::i18n::tr("For VS Code (Select Kernel → Existing Jupyter Server) or PyCharm"))
+                    .clicked()
+                {
+                    ui.ctx().copy_text(datasci::server_url());
+                    app.toast(crate::i18n::tr("Jupyter address copied"), true);
+                }
+                if ui.button("Terminal").on_hover_text(crate::i18n::tr("conda and mamba commands of the course work here")).clicked()
+                    && let Err(e) = open_terminal(datasci::NAME)
+                {
+                    app.toast(e, false);
+                }
+            });
+        });
+        ui.label(
+            RichText::new(crate::i18n::tr("Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm)."))
+                .small()
+                .weak(),
+        );
+    });
+}
+
 // ---------- automation (n8n + Nod) ----------
 
 use numapilot::automation::{self, State};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 /// Last status of the automation stack, read in a thread (it runs docker/podman commands).
 static AUTO: Mutex<Option<(Instant, Option<automation::Status>, bool)>> = Mutex::new(None);
@@ -167,7 +321,7 @@ fn automation_ui(app: &mut App, ui: &mut egui::Ui) {
                         Ok(()) => app.toast(crate::i18n::tr("Installing Docker in the terminal"), true),
                         Err(e) => app.toast(e, false),
                     }
-                    invalidate();
+                    auto_refresh();
                 }
             });
         }
@@ -175,21 +329,21 @@ fn automation_ui(app: &mut App, ui: &mut egui::Ui) {
             if any_running {
                 if ui.button(crate::i18n::tr("Turn off")).clicked() {
                     app.start_job(crate::i18n::tr("Turning n8n and Nod off"), cli("down"));
-                    invalidate();
+                    auto_refresh();
                 }
             } else if ui
                 .button(if installed { crate::i18n::tr("Turn on") } else { crate::i18n::tr("Create and turn on (slow the 1st time)") })
                 .clicked()
             {
                 app.start_job(crate::i18n::tr("Turning n8n and Nod on"), cli("up"));
-                invalidate();
+                auto_refresh();
             }
             if ui.add_enabled(installed, egui::Button::new(crate::i18n::tr("Update")))
                 .on_hover_text(crate::i18n::tr("New n8n image and Nod's latest code (workflows and Nod's data are kept)"))
                 .clicked()
             {
                 app.start_job(crate::i18n::tr("Updating n8n and Nod"), cli("update"));
-                invalidate();
+                auto_refresh();
             }
         });
         ui.add_space(4.0);
@@ -233,7 +387,7 @@ fn automation_ui(app: &mut App, ui: &mut egui::Ui) {
 }
 
 /// Reads the status again soon after a button (the job changes it).
-fn invalidate() {
+fn auto_refresh() {
     if let Ok(mut g) = AUTO.lock()
         && let Some((at, _, _)) = g.as_mut()
     {
@@ -371,6 +525,8 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
                 );
             }
         });
+        ui.add_space(8.0);
+        datasci_ui(app, ui);
         ui.add_space(8.0);
         automation_ui(app, ui);
         ui.add_space(8.0);

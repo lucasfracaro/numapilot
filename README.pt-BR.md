@@ -310,10 +310,21 @@ link PCIe e Resizable BAR.
   Nod acha o n8n em `http://n8n:5678`. Sem Docker, o botão **Instalar o Docker** abre um terminal que instala `docker`,
   `docker-compose` e `docker-buildx`, liga o `docker.socket` (o Docker só inicia quando for usado)
   e põe você no grupo `docker`. Linha de comando: `numapilot automation up|down|update|status|token|install-docker`.
+- **Ciência de dados (Jupyter + conda)**: substituto leve do Anaconda em qualquer PC com Podman ou
+  Docker: a imagem `quay.io/jupyter/datascience-notebook` (JupyterLab, conda e mamba, pandas,
+  scikit-learn, matplotlib, statsmodels..., R e Julia). Sua pasta (padrão `~/datasci`) é a `work`
+  no Jupyter; ambientes conda e kernels ficam no volume `numapilot-datasci-home` e sobrevivem às
+  atualizações. JupyterLab em `127.0.0.1:8890` com token; botões para abrir, copiar o endereço do
+  servidor (VS Code, PyCharm) e abrir um terminal para os comandos `conda` do curso. Só roda quando
+  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. CLI:
+  `numapilot datasci up [--dir PASTA]|down|update|status|url`.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do
   llama.cpp); "Depois de reiniciar" escolhe se o servidor volta sozinho ou só roda quando iniciado.
+  **Modelos de CPU**: Indra OCR, Parakeet Redux (fala para texto), EmbeddingGemma 2 e Pocket TTS,
+  cada um no seu ambiente Python e iniciado por um botão como página + API locais (nunca no
+  login), com socket, núcleos, hyper-threading e prioridade próprios.
 - **Streaming**: liga o Sunshine e escolhe a GPU e o codificador (VA-API, NVENC, Quick Sync ou
   software).
 
@@ -440,6 +451,12 @@ com o backend SDL e uma configuração própria do numapilot em
 (Propriedades → Betas); `numapilot lsfg` (e o painel em Ajustar → Apresentação e em Configurações)
 mostra o que falta e instala pelo AUR (`lsfg-vk`) num terminal. Configurações: `lsfg-vk-ui` ou
 `~/.config/lsfg-vk/conf.toml`.
+Mais dois geradores de quadros que não precisam do Lossless Scaling, os que o GOverlay instala (aba
+Frame Generation), também no bloco Apresentação, os dois dentro do jogo, na placa dele: **MAKO FG**
+(MAKO Renderer, modelo aberto, 2–5×, aberto pelo `mako-launch` dele com um perfil só de variáveis)
+e **afmf-linux** (2× no estilo do AMD Fluid Motion Frames, pela imagem; desliga abaixo do FPS mínimo
+de base). O numapilot só acha as camadas Vulkan deles e põe as variáveis; não distribui nenhum.
+`numapilot upscale check` mostra quais estão instalados.
 
 ## IA e laboratório
 
@@ -567,6 +584,13 @@ ensinam o numapilot sobre placas especiais.
   com DLSS, FSR 2+ ou XeSS. Com duas placas, junte com o bloco de apresentação: o jogo amplia na
   placa dele e o lsfg-vk ("Lossless Scaling na placa de saída") gera os quadros na outra. Nenhuma
   DLL fica neste repositório: o numapilot baixa dos projetos delas.
+- **ANR FG** (Apex Neural Rendering, beta fechado): geração de quadros neural que entra no lugar do
+  DLSS Frame Generation em jogos do Proton que oferecem ele, na placa do jogo. A aba **ANR** lista
+  os jogos em que ele está; o **+** pede o `.exe` do jogo, baixa o pacote do ANR da release da
+  Apex no GitHub (SHA-256 conferido, com o OptiScaler deles) e copia para lá; **Remover** devolve a
+  pasta como era. A Apex suporta RDNA 1–4, Steam Deck, RTX 20+/GTX 16 e Arc; a MI50 (Vega 20) e a
+  BC-250 não estão na lista deles, mas devem rodar (não testado). Linha de comando:
+  `numapilot anr check | list | install|remove APPID|PASTA|EXE [--steam]`.
 - **Otimizador de FPS**: testa configurações (núcleos, sockets, placas) a cada vez que o jogo abre,
   mede 60 s com o MangoHud e escolhe a melhor (valorizando o 1% low).
 - **Pelo celular**: lista os jogos da Steam com **Abrir** e **Ligar Sunshine**; com o Wake-on-LAN dá
