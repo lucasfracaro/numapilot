@@ -301,6 +301,15 @@ link PCIe e Resizable BAR.
 - **Laboratório**: container com JupyterLab, VS Code (navegador ou o do PC por SSH), PyCharm e
   terminal, com PyTorch na GPU e as bibliotecas de dados e ML; lista os containers e os apps de cada
   um. Detalhes em [IA e laboratório](#ia-e-laboratório).
+- **Automação: n8n + Nod**: um botão liga o [n8n](https://n8n.io) (fluxos de automação) e o
+  [Nod](https://github.com/n8n-io/nod) (o agente de IA de código aberto do n8n, que monta e testa
+  fluxos do n8n) em containers, e depois aparecem botões "Abrir" para a página de cada um (o do Nod
+  copia o token de acesso). Nada inicia com o PC (`--restart no`, e um override do Compose com
+  `restart: "no"` no Nod). O n8n roda no Docker ou no Podman; o Nod precisa do Docker Engine 25+
+  com Compose v2 e é montado a partir do repositório dele na primeira vez. Com os dois no Docker, o
+  Nod acha o n8n em `http://n8n:5678`. Sem Docker, o botão **Instalar o Docker** abre um terminal que instala `docker`,
+  `docker-compose` e `docker-buildx`, liga o `docker.socket` (o Docker só inicia quando for usado)
+  e põe você no grupo `docker`. Linha de comando: `numapilot automation up|down|update|status|token|install-docker`.
 - **Ciência de dados (Jupyter + conda)**: substituto leve do Anaconda em qualquer PC com Podman ou
   Docker: a imagem `quay.io/jupyter/datascience-notebook` (JupyterLab, conda e mamba, pandas,
   scikit-learn, matplotlib, statsmodels..., R e Julia). Sua pasta (padrão `~/datasci`) é a `work`
