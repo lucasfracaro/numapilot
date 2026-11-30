@@ -12,6 +12,9 @@
   Without Docker, "Install Docker" opens a terminal that installs `docker`, `docker-compose` and
   `docker-buildx`, enables `docker.socket` (Docker starts only when used) and adds the user to the
   `docker` group. CLI: `numapilot automation up|down|update|status|token|install-docker`.
+- ANR tab: installing ANR FG in a game that has numapilot's FSR 4 OptiScaler now removes that
+  first and puts ANR's in its place (it used to refuse the folder). `run` says so when the
+  profile still asks for FSR 4 INT8.
 - Lab and containers tab: **Data science (Jupyter + conda)**, a light alternative to installing
   Anaconda. "Create and turn on" runs `quay.io/jupyter/datascience-notebook` as
   `numapilot-datasci` (Podman or Docker, `--restart no`, JupyterLab on `127.0.0.1:8890` with a

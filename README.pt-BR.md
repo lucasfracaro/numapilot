@@ -587,8 +587,8 @@ ensinam o numapilot sobre placas especiais.
 - **ANR FG** (Apex Neural Rendering, beta fechado): geração de quadros neural que entra no lugar do
   DLSS Frame Generation em jogos do Proton que oferecem ele, na placa do jogo. A aba **ANR** lista
   os jogos em que ele está; o **+** pede o `.exe` do jogo, baixa o pacote do ANR da release da
-  Apex no GitHub (SHA-256 conferido, com o OptiScaler deles) e copia para lá; **Remover** devolve a
-  pasta como era. A Apex suporta RDNA 1–4, Steam Deck, RTX 20+/GTX 16 e Arc; a MI50 (Vega 20) e a
+  Apex no GitHub (SHA-256 conferido, com o OptiScaler deles) e copia para lá (o FSR 4 do numapilot nesse jogo
+  sai antes); **Remover** devolve a pasta como era. A Apex suporta RDNA 1–4, Steam Deck, RTX 20+/GTX 16 e Arc; a MI50 (Vega 20) e a
   BC-250 não estão na lista deles, mas devem rodar (não testado). Linha de comando:
   `numapilot anr check | list | install|remove APPID|PASTA|EXE [--steam]`.
 - **Otimizador de FPS**: testa configurações (núcleos, sockets, placas) a cada vez que o jogo abre,

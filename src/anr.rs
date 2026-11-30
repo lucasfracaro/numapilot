@@ -364,11 +364,21 @@ pub fn install(
             remove_files(dir)?;
         }
         Some(m) => {
-            return Err(crate::tf!(
-                "numapilot's OptiScaler {} is in this folder (FSR 4 / upscaling): remove it first (Programs → Adjust… → Remove from the game, or numapilot upscale remove). ANR FG brings its own OptiScaler build",
-                "o OptiScaler {} do numapilot está nesta pasta (FSR 4 / upscaling): remova antes (Programas → Ajustar… → Remover do jogo, ou numapilot upscale remove). O ANR FG traz o próprio OptiScaler",
-                m.version
+            // numapilot's own OptiScaler (FSR 4 / upscaling): its build has no slot for ANR FG, so
+            // it goes and ANR's OptiScaler takes its place
+            log(&crate::tf!(
+                "removing numapilot's OptiScaler {}{} from the folder (ANR FG brings its own OptiScaler)",
+                "tirando da pasta o OptiScaler {}{} do numapilot (o ANR FG traz o próprio OptiScaler)",
+                m.version,
+                m.fsr4
+                    .as_deref()
+                    .map(|r| format!(" + FSR 4 INT8 ({r})"))
+                    .unwrap_or_default()
             ));
+            upscale::remove(dir)?;
+            // logs and caches OptiScaler wrote while the game ran (its folder came with the package)
+            let _ = std::fs::remove_dir_all(dir.join("OptiScaler"));
+            let _ = std::fs::remove_file(dir.join("OptiScaler.log"));
         }
         None => {
             if dir.join("OptiScaler").exists() || dir.join("OptiScaler.ini").exists() {
@@ -691,6 +701,25 @@ mod tests {
         left.sort();
         assert_eq!(left, vec!["Game.exe".to_string(), "small.exe".to_string()]);
         assert!(games().is_empty());
+        // numapilot's FSR 4 OptiScaler: replaced by ANR's
+        let fsr = Installed {
+            version: "10.0.0-pre1".into(),
+            dir: game.clone(),
+            files: vec!["dxgi.dll".into(), "OptiScaler.ini".into()],
+            had_dxgi: false,
+            fsr4: Some("wave64 4.0.2".into()),
+            anr: None,
+        };
+        std::fs::write(game.join("dxgi.dll"), b"old").unwrap();
+        std::fs::write(game.join("OptiScaler.ini"), b"[FSR]\n").unwrap();
+        std::fs::create_dir_all(game.join("OptiScaler/logs")).unwrap();
+        upscale::save_manifest(&game, &fsr).unwrap();
+        assert_eq!(install(&game, None, &mut |_| {}).unwrap(), "winmm.dll");
+        assert!(!game.join("dxgi.dll").exists());
+        assert_eq!(std::fs::read(game.join("winmm.dll")).unwrap(), b"opti");
+        let m = upscale::installed(&game).unwrap();
+        assert!(m.fsr4.is_none() && m.anr.is_some());
+        remove(&game).unwrap();
         // someone else's OptiScaler: refused
         std::fs::create_dir_all(game.join("OptiScaler")).unwrap();
         assert!(install(&game, Some("dxgi.dll"), &mut |_| {}).is_err());
