@@ -96,6 +96,15 @@ enum Cmd {
     },
     /// Community recipes: show | update [URL] (update with sudo)
     Recipes { action: String, url: Option<String> },
+    /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
+    /// up [--dir FOLDER] | down | update | status | url
+    #[command(alias = "ciencia-dados")]
+    Datasci {
+        action: String,
+        /// Course/notebook folder mounted at ~/work (saved for next time)
+        #[arg(long)]
+        dir: Option<String>,
+    },
     /// Upscaling: fetch (downloads OptiScaler) | check (FSR 4 on each card) |
     /// status|install|remove APPID|FOLDER [--int8] [--fsr4 [--gpu GPU] [--dll 4.0.2|vega|fork] [--watermark]]
     Upscale {
@@ -677,6 +686,47 @@ fn real_main() -> Result<()> {
                     )
                 ),
             }
+        }
+        Cmd::Datasci { action, dir } => {
+            use numapilot::datasci::{self, State};
+            if let Some(d) = dir {
+                let p = datasci::set_dir(&d).map_err(|e| anyhow::anyhow!(e))?;
+                println!("{}", p.display());
+            }
+            let mut log = |m: &str| println!("{m}");
+            let r = match action.as_str() {
+                "up" | "on" => datasci::up(&mut log),
+                "down" | "off" => datasci::down(&mut log),
+                "update" => datasci::update(&mut log),
+                "url" => {
+                    println!("{}", datasci::url());
+                    Ok(())
+                }
+                "status" => {
+                    let st = datasci::status();
+                    let state = match st.state {
+                        State::Running => numapilot::i18n::tr("running"),
+                        State::Stopped => numapilot::t2!("stopped", "parado"),
+                        State::Missing => numapilot::i18n::tr("not created yet"),
+                        State::NoEngine => numapilot::i18n::tr("no podman/docker"),
+                    };
+                    println!("JupyterLab: {state}  http://127.0.0.1:{}", datasci::PORT);
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "folder: {}",
+                            "pasta: {}",
+                            st.dir.unwrap_or_else(datasci::dir).display()
+                        )
+                    );
+                    Ok(())
+                }
+                _ => Err(numapilot::i18n::tr(
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
+                )
+                .to_string()),
+            };
+            r.map_err(|e| anyhow::anyhow!(e))
         }
         Cmd::Recipes { action, url } => match action.as_str() {
             "show" => {

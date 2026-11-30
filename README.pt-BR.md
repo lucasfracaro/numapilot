@@ -301,6 +301,14 @@ link PCIe e Resizable BAR.
 - **Laboratório**: container com JupyterLab, VS Code (navegador ou o do PC por SSH), PyCharm e
   terminal, com PyTorch na GPU e as bibliotecas de dados e ML; lista os containers e os apps de cada
   um. Detalhes em [IA e laboratório](#ia-e-laboratório).
+- **Ciência de dados (Jupyter + conda)**: substituto leve do Anaconda em qualquer PC com Podman ou
+  Docker: a imagem `quay.io/jupyter/datascience-notebook` (JupyterLab, conda e mamba, pandas,
+  scikit-learn, matplotlib, statsmodels..., R e Julia). Sua pasta (padrão `~/datasci`) é a `work`
+  no Jupyter; ambientes conda e kernels ficam no volume `numapilot-datasci-home` e sobrevivem às
+  atualizações. JupyterLab em `127.0.0.1:8890` com token; botões para abrir, copiar o endereço do
+  servidor (VS Code, PyCharm) e abrir um terminal para os comandos `conda` do curso. Só roda quando
+  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. CLI:
+  `numapilot datasci up [--dir PASTA]|down|update|status|url`.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do

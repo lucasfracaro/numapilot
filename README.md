@@ -311,6 +311,14 @@ and Resizable BAR.
 - **Lab**: container with JupyterLab, VS Code (browser or the PC's own through SSH), PyCharm and a
   terminal, with PyTorch on the GPU and the data and ML libraries; lists the containers and the
   apps in each. Details in [AI and lab](#ai-and-lab).
+- **Data science (Jupyter + conda)**: a light stand-in for Anaconda on any PC with Podman or
+  Docker: the `quay.io/jupyter/datascience-notebook` image (JupyterLab, conda and mamba, pandas,
+  scikit-learn, matplotlib, statsmodels..., R and Julia). Your folder (default `~/datasci`) is
+  `work` in Jupyter; conda environments and kernels live in the `numapilot-datasci-home` volume
+  and survive updates. JupyterLab on `127.0.0.1:8890` with a token; buttons to open it, copy the
+  server address (VS Code, PyCharm) and open a terminal for the course's `conda` commands. Only
+  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. CLI:
+  `numapilot datasci up [--dir FOLDER]|down|update|status|url`.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"

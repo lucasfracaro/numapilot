@@ -2436,4 +2436,39 @@ pub const PT: &[(&str, &str)] = &[
         "Off: the server only runs when you start it here (or from a saved model). Applies the next time it starts.",
         "Desligado: o servidor só roda quando você inicia por aqui (ou por um modelo salvo). Vale a partir da próxima vez que ele subir.",
     ),
+    (
+        "Data science (Jupyter + conda)",
+        "Ciência de dados (Jupyter + conda)",
+    ),
+    (
+        "Instead of installing Anaconda: JupyterLab with conda and mamba, Python (pandas, NumPy, scikit-learn, matplotlib, seaborn, statsmodels...), R and Julia in a container. Your notebooks stay in the folder below (\"work\" in Jupyter). It only runs when you turn it on here.",
+        "No lugar de instalar o Anaconda: JupyterLab com conda e mamba, Python (pandas, NumPy, scikit-learn, matplotlib, seaborn, statsmodels...), R e Julia num container. Seus notebooks ficam na pasta abaixo (\"work\" no Jupyter). Só roda quando você liga aqui.",
+    ),
+    ("Folder:", "Pasta:"),
+    (
+        "New folder: \"Apply folder\" recreates the container with it (conda environments are kept).",
+        "Pasta nova: \"Aplicar pasta\" recria o container com ela (os ambientes conda ficam).",
+    ),
+    ("Turning data science off", "Desligando a ciência de dados"),
+    ("Apply folder", "Aplicar pasta"),
+    ("Turning data science on", "Ligando a ciência de dados"),
+    (
+        "New image (Jupyter, Python, R...). Your folder, conda environments and kernels are kept; packages installed in the base environment are not.",
+        "Imagem nova (Jupyter, Python, R...). Sua pasta, os ambientes conda e os kernels ficam; pacotes instalados no ambiente base não.",
+    ),
+    ("Updating data science", "Atualizando a ciência de dados"),
+    ("Copy server address", "Copiar endereço do servidor"),
+    (
+        "For VS Code (Select Kernel → Existing Jupyter Server) or PyCharm",
+        "Para o VS Code (Select Kernel → Existing Jupyter Server) ou o PyCharm",
+    ),
+    ("Jupyter address copied", "Endereço do Jupyter copiado"),
+    (
+        "conda and mamba commands of the course work here",
+        "os comandos conda e mamba do curso funcionam aqui",
+    ),
+    (
+        "Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm).",
+        "O curso pede um ambiente? No Terminal: conda create -n mba python=3.12 pandas ipykernel, depois conda activate mba e python -m ipykernel install --user --name mba (aparece como kernel no JupyterLab). Para deep learning na GPU, use o laboratório acima (PyTorch com ROCm).",
+    ),
 ];
