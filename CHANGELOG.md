@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Steam game mode (a gamescope session, e.g. CachyOS Handheld): the presentation block no longer
+  vanishes silently. Inside the session's gamescope `run` keeps what runs inside the game (lsfg-vk,
+  MAKO and afmf-linux generation, MangoHud measurement logging only, so Steam's overlay stays) and
+  warns what needs numapilot's own gamescope (FSR 1/NIS, the upscaling layer, `lsfg-out`,
+  `blockmatch`). New profile option **"Steam game mode: open the nested gamescope anyway"**
+  (`present.nested`, experimental) opens it as a window inside the session's with `--backend sdl`.
+  The doctor lists, on machines with a game mode session, the profiles that lose something there.
 - Lab and containers tab: **Data science (Jupyter + conda)**, a light alternative to installing
   Anaconda. "Create and turn on" runs `quay.io/jupyter/datascience-notebook` as
   `numapilot-datasci` (Podman or Docker, `--restart no`, JupyterLab on `127.0.0.1:8890` with a

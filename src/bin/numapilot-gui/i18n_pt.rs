@@ -2290,6 +2290,14 @@ pub const PT: &[(&str, &str)] = &[
         "Medir FPS real × mostrado (MangoHud)",
     ),
     (
+        "Steam game mode: open the nested gamescope anyway (experimental)",
+        "Modo Steam: abrir o gamescope aninhado mesmo assim (experimental)",
+    ),
+    (
+        "In Steam game mode the game already runs inside the session's gamescope, so numapilot keeps only what runs inside the game (lsfg-vk, MAKO, afmf, MangoHud). With this on it opens its own gamescope as a window inside the session's (SDL backend) to apply the rest too.",
+        "No modo Steam o jogo já roda dentro do gamescope da sessão, então o numapilot mantém só o que roda dentro do jogo (lsfg-vk, MAKO, afmf, MangoHud). Ligado, ele abre o próprio gamescope como janela dentro do da sessão (backend SDL) para aplicar o resto também.",
+    ),
+    (
         "Renders, improves and shows on the same card",
         "Renderiza, melhora e mostra na mesma placa",
     ),

@@ -283,6 +283,16 @@ variáveis, Vulkan 1.1+ (no vkcube 1.0 só repete quadros; testar com o `pascube
 demora ~15 s para abrir e não sai com SIGTERM). Os dois conferidos pelo `run` no servidor (jogo na
 gfx906-0, gamescope na gfx906-1). Falta: FPS real × mostrado num jogo de verdade.
 
+## Modo Steam / gamescope-session (2026-11-30)
+
+Perfis (`/var/lib/numapilot/profiles.json`), serviço, opções de inicialização da Steam
+(`localconfig.vdf`), FSR 4 e ANR valem igual no modo Steam (CachyOS Handheld). Dentro do gamescope
+da sessão (`GAMESCOPE_WAYLAND_DISPLAY`) o `run` não abre o gamescope do numapilot: `present::plan_in_session`
+mantém só o que roda no jogo (lsfg-vk, MAKO, afmf, MangoHud com `no_display`) e avisa o resto
+(`session_losses`). `Present.nested` abre o gamescope aninhado com `--backend sdl` (experimental,
+não testado na BC-250). O doctor lista os perfis que perdem algo quando há
+`/usr/share/wayland-sessions/gamescope-session*`. Mudar `localconfig.vdf` só no desktop (Steam fechada).
+
 ## ANR FG (Apex Neural Rendering, 2026-11-29)
 
 `src/anr.rs`, aba **ANR** (`src/bin/numapilot-gui/anr.rs`, pedido do Lucas: lista de jogos, `+`

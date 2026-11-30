@@ -610,6 +610,40 @@ fn present_ui(app: &mut App, ui: &mut egui::Ui, ed: &mut Editor) {
                 }
             });
             ui.end_row();
+
+            // Steam game mode (CachyOS Handheld): the game already runs in the session's gamescope
+            let game_mode = crate::bg::cached(
+                "game-mode-installed",
+                std::time::Duration::from_secs(60),
+                ui.ctx(),
+                numapilot::present::game_mode_installed,
+            )
+            .unwrap_or(false);
+            if game_mode || pr.nested {
+                ui.label("");
+                ui.vertical(|ui| {
+                    ui.checkbox(
+                        &mut pr.nested,
+                        crate::i18n::tr("Steam game mode: open the nested gamescope anyway (experimental)"),
+                    )
+                    .on_hover_text(crate::i18n::tr(
+                        "In Steam game mode the game already runs inside the session's gamescope, so numapilot keeps only what runs inside the game (lsfg-vk, MAKO, afmf, MangoHud). With this on it opens its own gamescope as a window inside the session's (SDL backend) to apply the rest too.",
+                    ));
+                    let lost = numapilot::present::session_losses(pr);
+                    if !pr.nested && !lost.is_empty() {
+                        ui.label(
+                            RichText::new(crate::tf!(
+                                "In Steam game mode this is left out: {}",
+                                "No modo Steam fica de fora: {}",
+                                lost.join("; ")
+                            ))
+                            .small()
+                            .color(crate::theme::warn()),
+                        );
+                    }
+                });
+                ui.end_row();
+            }
         });
     let want_lsfg = pr.multiplier > 1 && numapilot::present::is_lsfg(&pr.engine);
     // What the launch will do on this machine (same plan as numapilot run).
