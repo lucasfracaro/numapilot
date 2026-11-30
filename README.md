@@ -596,8 +596,8 @@ teach numapilot about special boards.
 - **ANR FG** (Apex Neural Rendering, closed beta): neural frame generation that takes the place of
   DLSS Frame Generation in Proton games that offer it, on the game's card. The **ANR** tab lists
   the games it is in; **+** asks for the game's `.exe`, downloads ANR's package from Apex's GitHub
-  release (SHA-256 checked, with their OptiScaler build) and copies it there; **Remove** restores
-  the folder. Supported by Apex on RDNA 1–4, Steam Deck, RTX 20+/GTX 16 and Arc; MI50 (Vega 20)
+  release (SHA-256 checked, with their OptiScaler build) and copies it there (numapilot's FSR 4 in that game
+  is removed first); **Remove** restores the folder. Supported by Apex on RDNA 1–4, Steam Deck, RTX 20+/GTX 16 and Arc; MI50 (Vega 20)
   and BC-250 are not in their list but should run (untested). CLI: `numapilot anr check | list |
   install|remove APPID|FOLDER|EXE [--steam]`.
 - **FPS optimizer**: tests settings (cores, sockets, cards) each time the game starts, measures 60 s

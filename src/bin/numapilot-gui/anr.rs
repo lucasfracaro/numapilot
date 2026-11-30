@@ -144,8 +144,8 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
         ui,
         crate::t2!("Games with ANR FG", "Jogos com o ANR FG"),
         Some(crate::t2!(
-            "+ asks for the game's .exe (in steamapps/common/<game>/...) and installs it in that folder. After installing, turn on DLSS frame generation in the game.",
-            "O + pede o .exe do jogo (em steamapps/common/<jogo>/...) e instala nessa pasta. Depois de instalar, ligue a geração de quadros do DLSS no jogo."
+            "+ asks for the game's .exe (in steamapps/common/<game>/...) and installs it in that folder; numapilot's FSR 4 in that game is removed first (ANR brings its own OptiScaler). After installing, turn on DLSS frame generation in the game.",
+            "O + pede o .exe do jogo (em steamapps/common/<jogo>/...) e instala nessa pasta; o FSR 4 do numapilot nesse jogo sai antes (o ANR traz o próprio OptiScaler). Depois de instalar, ligue a geração de quadros do DLSS no jogo."
         )),
         |ui| {
             ui.horizontal(|ui| {

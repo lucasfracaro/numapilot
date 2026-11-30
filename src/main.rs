@@ -3020,7 +3020,16 @@ fn cmd_run(
                 .and_then(|r| numapilot::upscale::exe_dir(&r))
                 .and_then(|d| numapilot::upscale::installed(&d))
         });
-        if u.mode == "fsr4-int8" {
+        let anr_here = matches!(&inst, Some(Some(i)) if i.anr.is_some());
+        if u.mode == "fsr4-int8" && anr_here {
+            eprintln!(
+                "{}",
+                numapilot::t2!(
+                    "numapilot: ANR FG replaced FSR 4 in this game's folder (ANR tab); the game upscales with its own upscaler",
+                    "numapilot: o ANR FG substituiu o FSR 4 na pasta deste jogo (aba ANR); o jogo amplia com o upscaler dele"
+                )
+            );
+        } else if u.mode == "fsr4-int8" {
             // FSR 4 runs inside the game, on the card that renders it
             if let Some(g) = d.gpus.first() {
                 let mesa = numapilot::recipes::mesa_version();

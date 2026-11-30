@@ -9,6 +9,9 @@
   `blockmatch`). New profile option **"Steam game mode: open the nested gamescope anyway"**
   (`present.nested`, experimental) opens it as a window inside the session's with `--backend sdl`.
   The doctor lists, on machines with a game mode session, the profiles that lose something there.
+- ANR tab: installing ANR FG in a game that has numapilot's FSR 4 OptiScaler now removes that
+  first and puts ANR's in its place (it used to refuse the folder). `run` says so when the
+  profile still asks for FSR 4 INT8.
 - Lab and containers tab: **Data science (Jupyter + conda)**, a light alternative to installing
   Anaconda. "Create and turn on" runs `quay.io/jupyter/datascience-notebook` as
   `numapilot-datasci` (Podman or Docker, `--restart no`, JupyterLab on `127.0.0.1:8890` with a
