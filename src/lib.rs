@@ -37,6 +37,7 @@ pub mod i18n;
 pub mod iostat;
 pub mod irqs;
 pub mod labcfg;
+pub mod launchers;
 pub mod learned;
 pub mod log;
 pub mod lsfg;

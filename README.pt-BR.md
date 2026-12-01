@@ -322,7 +322,20 @@ link PCIe e Resizable BAR.
   baixa o micromamba para `~/.local/bin`, sem sudo) e um atalho "Spyder (ds)" no menu que abre na
   pasta do curso; por padrão também é preparado quando o container é criado. "Copiar arquivo do
   ambiente" / `numapilot datasci env-file` dá o mesmo ambiente para outro PC. CLI:
-  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|open-spyder|env-file`.
+  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|pc-spyder|pc-open-spyder|env-file`.
+  **Spyder no container**: o botão Spyder (e `numapilot datasci spyder`) abre o Spyder do container
+  na sua tela (X11/Xwayland), lado a lado com o JupyterLab, mesma pasta e bibliotecas; é instalado
+  quando o container é criado (opção "instalar o Spyder ao criar") ou no primeiro uso. A linha
+  "Spyder no PC" é o mesmo sem container.
+- **Atalhos no menu**: "Criar atalhos no menu" (abas Laboratório e Servidor de IA, `numapilot
+  shortcuts create`) cria um submenu "numapilot IA" com um atalho por ferramenta criada neste PC:
+  chat de IA, JupyterLab, VS Code (navegador e app do PC), PyCharm, terminais, Spyder, n8n, Nod e os
+  modelos de CPU. O atalho liga o container se estiver desligado, abre a ferramenta numa janela
+  própria (navegador da família Chromium com `--app`, ou Firefox com perfil separado) e desliga o
+  container quando a janela fecha, só se foi o atalho que ligou e nenhum outro atalho ainda usa.
+  Cada atalho mostra o nome do container entre parênteses: "Nomes dos containers" (ou `numapilot
+  shortcuts name datasci MBA`) troca e renomeia os atalhos já criados; o container continua com o
+  nome dele. "atualizar" acrescenta ferramentas novas e tira as que sumiram.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do

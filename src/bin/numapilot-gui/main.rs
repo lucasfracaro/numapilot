@@ -9,6 +9,7 @@ mod gpus;
 mod i18n;
 mod jobs;
 mod lab;
+mod launch;
 mod llm;
 mod lsfg;
 mod machine;
@@ -2160,6 +2161,13 @@ fn relaunch(g: &Group, msgs: Arc<Mutex<Vec<(String, bool)>>>) {
 }
 
 fn main() -> eframe::Result {
+    // Menu shortcut of an AI/lab tool: turn on, open, wait, turn off (no window of ours).
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--open") {
+        std::process::exit(launch::main(
+            args.get(i + 1).map(String::as_str).unwrap_or(""),
+        ));
+    }
     if std::env::args().any(|a| a == "--tray") {
         numapilot::log::init("tray");
         numapilot::boards::vrm_in_background();

@@ -19,7 +19,7 @@ const DESKTOP: &str = "numapilot-spyder-ds.desktop";
 
 /// Conda environment file (conda-forge only: no Anaconda channel licence).
 pub const ENV_YML: &str = "\
-# Data science environment made by numapilot (numapilot datasci spyder).
+# Data science environment made by numapilot (numapilot datasci pc-spyder).
 # On any PC: micromamba create -n ds -f this-file.yml   (or mamba/conda env create)
 name: ds
 channels:

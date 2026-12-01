@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Menu shortcuts** for the AI and lab tools (`src/launchers.rs`, `numapilot shortcuts
+  create|remove|list|names|name KEY [NAME]`, button in the Lab and AI server tabs): a "numapilot AI"
+  submenu (XDG `applications-merged` menu) with one shortcut per tool created on this PC. Each runs
+  `numapilot-gui --open TOOL` (`launch.rs`): turns the container (or CPU model) on when off, opens
+  the tool in its own window (Chromium `--app` or Firefox with its own profile; else the default
+  browser and 10 min without connections), waits for it to close and turns the container off again
+  if a shortcut turned it on and no other shortcut uses it. Names show the container between
+  parentheses; names given in "Container names" (`~/.config/numapilot/container-names.env`) rename
+  the shortcuts already made (the containers themselves keep their names).
+- Data science: **Spyder in the container**, next to JupyterLab (`numapilot datasci spyder`, Spyder
+  button). Installed with the Qt libraries when the container is created (or on first use); opens on
+  this screen through X11/Xwayland with a wildcard copy of the session's X cookie. The container now
+  mounts `/tmp/.X11-unix`, so older ones are recreated once (folder and conda environments kept).
+  The PC-side environment moved to `datasci pc-spyder` / `pc-open-spyder`.
 - Data science: **Spyder on the PC** (`src/dsenv.rs`). "Prepare Spyder" / `numapilot datasci
   spyder` creates or updates the conda environment `ds` from `~/.config/numapilot/datasci-env.yml`
   (Python 3.12, Spyder, ipykernel, JupyterLab, pandas, NumPy, SciPy, scikit-learn, statsmodels,
