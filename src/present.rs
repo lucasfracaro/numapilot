@@ -461,6 +461,92 @@ pub fn plan_full(
     }
 }
 
+/// Running inside a gamescope session (Steam game mode, e.g. CachyOS Handheld): the session's
+/// gamescope draws straight to the screen (DRM backend) and every game runs inside it.
+pub fn in_gamescope_session() -> bool {
+    std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_some()
+}
+
+/// This machine has a Steam game mode session to log into (`gamescope-session*.desktop`).
+pub fn game_mode_installed() -> bool {
+    std::fs::read_dir("/usr/share/wayland-sessions")
+        .map(|d| {
+            d.flatten().any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("gamescope-session")
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Frame generators that run inside the game (they work under any compositor).
+pub fn engine_in_game(engine: &str) -> bool {
+    matches!(engine, "lsfg" | "mako" | "afmf")
+}
+
+/// What of the block needs numapilot's own gamescope, so it is left out inside the session's
+/// gamescope unless `nested` is on (empty when everything runs inside the game).
+pub fn session_losses(pr: &Present) -> Vec<String> {
+    let mut v = vec![];
+    match pr.upscaler.as_str() {
+        "none" => {}
+        "fsr1" | "nis" => v.push(crate::tf!(
+            "{} upscaling (use the scaling filter in Steam's quick access menu instead)",
+            "upscaling {} (use o filtro de escala do menu rápido da Steam no lugar)",
+            pr.upscaler.to_uppercase()
+        )),
+        u => v.push(crate::tf!(
+            "the {} upscaling layer",
+            "a camada de upscaling {}",
+            u
+        )),
+    }
+    if pr.multiplier > 1 && !engine_in_game(&pr.engine) {
+        v.push(crate::tf!(
+            "frame generation '{}'",
+            "a geração de quadros '{}'",
+            pr.engine
+        ));
+    }
+    v
+}
+
+/// The launch inside a gamescope session (Steam game mode) without numapilot's own gamescope:
+/// only the parts that run inside the game (lsfg-vk, MAKO and afmf-linux generation, MangoHud
+/// measurement), with a warning naming what is left out.
+pub fn plan_in_session(pr: &Present, lsfg: Lsfg, others: &crate::vklayers::Found) -> Plan {
+    let mut game = pr.clone();
+    game.upscaler = "none".into();
+    if !engine_in_game(&pr.engine) {
+        game.multiplier = 1;
+    }
+    let mut p = plan_full(&game, &Gamescope::default(), None, lsfg, false, others);
+    p.gamescope.clear();
+    p.gamescope_env.clear();
+    p.lsfg_out = false;
+    let lost = session_losses(pr);
+    if !lost.is_empty() {
+        p.warnings.insert(
+            0,
+            crate::tf!(
+                "inside Steam game mode numapilot does not open its own gamescope, so this is left out: {}. What runs inside the game still applies; \"nested gamescope\" in the presentation block opens it anyway (experimental)",
+                "dentro do modo Steam o numapilot não abre o gamescope dele, então isto fica de fora: {}. O que roda dentro do jogo continua valendo; \"gamescope aninhado\" no bloco de apresentação abre mesmo assim (experimental)",
+                lost.join("; ")
+            ),
+        );
+    }
+    p
+}
+
+/// `plan` for a nested gamescope inside the session's: always the SDL backend (a window of the
+/// session's gamescope, which is also what the layer and lsfg-out need).
+pub fn force_sdl(p: &mut Plan) {
+    if !p.gamescope.iter().any(|x| x == "--backend") {
+        p.gamescope.extend(["--backend".into(), "sdl".into()]);
+    }
+}
+
 fn set(env: &mut Vec<(String, String)>, k: &str, v: String) {
     env.retain(|(x, _)| x != k);
     env.push((k.into(), v));
@@ -800,6 +886,59 @@ mod tests {
             rocr_id: None,
             role: GpuRole::Compute,
         }
+    }
+
+    #[test]
+    fn steam_game_mode_keeps_only_the_game_side() {
+        let others = crate::vklayers::Found {
+            mako: true,
+            mako_launch: Some("/home/deck/.local/bin/mako-launch".into()),
+            afmf: true,
+        };
+        // MAKO runs inside the game: kept, with its launcher; the FSR 1 of gamescope is lost
+        let pr = Present {
+            upscaler: "fsr1".into(),
+            multiplier: 2,
+            engine: "mako".into(),
+            ..Default::default()
+        };
+        let p = plan_in_session(&pr, Lsfg::Missing, &others);
+        assert!(p.gamescope.is_empty() && p.gamescope_env.is_empty() && !p.lsfg_out);
+        assert_eq!(p.multiplier, 2);
+        assert!(
+            p.game_env
+                .iter()
+                .any(|(k, v)| k == "MAKO_MULTIPLIER" && v == "2")
+        );
+        assert_eq!(p.game_wrapper.len(), 1);
+        assert!(p.warnings[0].contains("FSR1 upscaling"), "{:?}", p.warnings);
+        // the layer and lsfg-out need numapilot's gamescope: both left out, no generation
+        let pr = Present {
+            upscaler: "anime4k".into(),
+            multiplier: 2,
+            engine: "lsfg-out".into(),
+            ..Default::default()
+        };
+        let p = plan_in_session(&pr, Lsfg::Ready, &others);
+        assert_eq!(p.multiplier, 1);
+        assert!(p.gamescope_env.is_empty() && p.game_env.is_empty());
+        assert_eq!(session_losses(&pr).len(), 2);
+        // all inside the game: nothing lost, no warning about it
+        let pr = Present {
+            upscaler: "none".into(),
+            multiplier: 2,
+            engine: "afmf".into(),
+            ..Default::default()
+        };
+        assert!(session_losses(&pr).is_empty());
+        let p = plan_in_session(&pr, Lsfg::Missing, &others);
+        assert!(p.game_env.iter().any(|(k, _)| k == "AFMF_ENABLE"));
+        assert!(!p.warnings.iter().any(|w| w.contains("game mode")));
+        // nested: SDL backend once
+        let mut p = plan_with(&pr, &Gamescope::default(), None, Lsfg::Missing, false);
+        force_sdl(&mut p);
+        force_sdl(&mut p);
+        assert_eq!(p.gamescope.iter().filter(|x| *x == "--backend").count(), 1);
     }
 
     #[test]

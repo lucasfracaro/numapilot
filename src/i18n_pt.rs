@@ -416,6 +416,19 @@ pub const PT: &[(&str, &str)] = &[
     ("does not show up in KFD", "não aparece no KFD"),
     ("connected to this card", "ligado nesta placa"),
     (
+        "numapilot: warning: inside Steam game mode the profile's gamescope is not opened (the game already runs in the session's)",
+        "numapilot: aviso: dentro do modo Steam o gamescope do perfil não é aberto (o jogo já roda no da sessão)",
+    ),
+    ("game mode", "modo Steam"),
+    (
+        "profiles, launch options, FSR 4 and ANR made on the desktop also apply in game mode",
+        "perfis, opções de inicialização, FSR 4 e ANR feitos no desktop também valem no modo Steam",
+    ),
+    (
+        "Profile → Presentation → \"Steam game mode: open the nested gamescope anyway\" (experimental), or use what runs inside the game (lsfg-vk, MAKO, afmf) and Steam's scaling filter",
+        "Perfil → Apresentação → \"Modo Steam: abrir o gamescope aninhado mesmo assim\" (experimental), ou use o que roda dentro do jogo (lsfg-vk, MAKO, afmf) e o filtro de escala da Steam",
+    ),
+    (
         "Set it in [gpu_node] in /etc/numapilot.toml",
         "Defina em [gpu_node] no /etc/numapilot.toml",
     ),

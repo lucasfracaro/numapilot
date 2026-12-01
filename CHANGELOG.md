@@ -16,6 +16,13 @@
   this screen through X11/Xwayland with a wildcard copy of the session's X cookie. The container now
   mounts `/tmp/.X11-unix`, so older ones are recreated once (folder and conda environments kept).
   The PC-side environment moved to `datasci pc-spyder` / `pc-open-spyder`.
+- Steam game mode (a gamescope session, e.g. CachyOS Handheld): the presentation block no longer
+  vanishes silently. Inside the session's gamescope `run` keeps what runs inside the game (lsfg-vk,
+  MAKO and afmf-linux generation, MangoHud measurement logging only, so Steam's overlay stays) and
+  warns what needs numapilot's own gamescope (FSR 1/NIS, the upscaling layer, `lsfg-out`,
+  `blockmatch`). New profile option **"Steam game mode: open the nested gamescope anyway"**
+  (`present.nested`, experimental) opens it as a window inside the session's with `--backend sdl`.
+  The doctor lists, on machines with a game mode session, the profiles that lose something there.
 - Data science: **Spyder on the PC** (`src/dsenv.rs`). "Prepare Spyder" / `numapilot datasci
   spyder` creates or updates the conda environment `ds` from `~/.config/numapilot/datasci-env.yml`
   (Python 3.12, Spyder, ipykernel, JupyterLab, pandas, NumPy, SciPy, scikit-learn, statsmodels,
