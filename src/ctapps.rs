@@ -77,7 +77,7 @@ pub fn parse_listing(text: &str) -> Vec<DesktopApp> {
             continue;
         }
         // numapilot's own and distrobox-exported entries are not apps of the container.
-        if exec.contains("numapilot") || exec.contains("distrobox-enter") {
+        if is_own_launcher(&exec) || exec.contains("distrobox-enter") {
             continue;
         }
         if out.iter().any(|a| a.id == id) {
@@ -93,6 +93,14 @@ pub fn parse_listing(text: &str) -> Vec<DesktopApp> {
     }
     out.sort_by_key(|a| a.name.to_lowercase());
     out
+}
+
+/// A command that runs numapilot itself (its menu shortcuts), not a program of the container.
+fn is_own_launcher(exec: &str) -> bool {
+    exec.split_whitespace().any(|w| {
+        let base = w.rsplit('/').next().unwrap_or(w);
+        base == "numapilot" || base == "numapilot-gui"
+    })
 }
 
 /// Lists the .desktop files inside the container (the home one only when it is the
@@ -183,6 +191,10 @@ pub fn argv_for(container: &str, exec: &str, tty: bool) -> Result<Vec<String>, S
             s("enter"),
             s(container),
             s("--"),
+            // The PC's shell (fish, zsh) may not exist in the box; pkexec (GParted...)
+            // refuses a SHELL missing from its /etc/shells.
+            s("env"),
+            s("SHELL=/bin/bash"),
             s("sh"),
             s("-c"),
             s(exec),
@@ -567,6 +579,12 @@ pub fn install_pycharm(container: &str, log: &mut dyn FnMut(&str)) -> Result<(),
         return Ok(());
     }
     let tar = pycharm_tarball(log)?;
+    // Community until 2025.2; after that JetBrains ships one PyCharm (free core features).
+    let title = if tar.to_string_lossy().contains("community") {
+        "PyCharm Community"
+    } else {
+        "PyCharm"
+    };
     let inside = "/tmp/numapilot-pycharm.tar.gz";
     run(
         log,
@@ -600,7 +618,7 @@ pub fn install_pycharm(container: &str, log: &mut dyn FnMut(&str)) -> Result<(),
         "set -e; d=\"$HOME/{PYCHARM_DIR}\"; rm -rf \"$d\"; mkdir -p \"$d\"; \
          tar xzf {inside} -C \"$d\" --strip-components=1; \
          b=\"$d/bin/pycharm\"; [ -x \"$b\" ] || b=\"$d/bin/pycharm.sh\"; \
-         printf '[Desktop Entry]\\nType=Application\\nName=PyCharm Community\\nExec=%s\\nIcon=%s\\nTerminal=false\\nCategories=Development;IDE;\\n' \
+         printf '[Desktop Entry]\\nType=Application\\nName={title}\\nExec=%s\\nIcon=%s\\nTerminal=false\\nCategories=Development;IDE;\\n' \
          \"$b\" \"$d/bin/pycharm.png\" > \"$d/numapilot-pycharm.desktop\""
     );
     let mut a = exec_user(&e, container);
@@ -700,6 +718,11 @@ mod tests {
         assert_eq!(apps[0].id, "gparted");
         assert!(apps[1].terminal);
         assert_eq!(strip_codes("a %U b %% c"), "a b % c");
+        // PyCharm installed by numapilot lives in a folder with "numapilot" in its name.
+        let t = "@@FILE /home/jovyan/.local/share/applications/numapilot-pycharm.desktop\n\
+                 [Desktop Entry]\nType=Application\nName=PyCharm\n\
+                 Exec=/home/jovyan/.local/share/numapilot-pycharm/bin/pycharm\n";
+        assert_eq!(parse_listing(t).len(), 1);
     }
 
     #[test]
