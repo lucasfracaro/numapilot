@@ -316,17 +316,12 @@ link PCIe e Resizable BAR.
   no Jupyter; ambientes conda e kernels ficam no volume `numapilot-datasci-home` e sobrevivem às
   atualizações. JupyterLab em `127.0.0.1:8890` com token; botões para abrir, copiar o endereço do
   servidor (VS Code, PyCharm) e abrir um terminal para os comandos `conda` do curso. Só roda quando
-  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. **Spyder no PC**:
-  "Preparar Spyder" cria o ambiente conda `ds` (Python 3.12, Spyder, pandas, scikit-learn,
-  matplotlib, seaborn, statsmodels..., só conda-forge) com micromamba, mamba ou conda (sem nenhum,
-  baixa o micromamba para `~/.local/bin`, sem sudo) e um atalho "Spyder (ds)" no menu que abre na
-  pasta do curso; por padrão também é preparado quando o container é criado. "Copiar arquivo do
-  ambiente" / `numapilot datasci env-file` dá o mesmo ambiente para outro PC. CLI:
-  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|pc-spyder|pc-open-spyder|env-file`.
+  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. CLI:
+  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|pycharm`.
   **Spyder no container**: o botão Spyder (e `numapilot datasci spyder`) abre o Spyder do container
   na sua tela (X11/Xwayland), lado a lado com o JupyterLab, mesma pasta e bibliotecas; é instalado
-  quando o container é criado (opção "instalar o Spyder ao criar") ou no primeiro uso. A linha
-  "Spyder no PC" é o mesmo sem container.
+  quando o container é criado (opção "instalar o Spyder ao criar") ou no primeiro uso. O atalho
+  "Spyder (apelido)" no menu vem com "Criar atalhos no menu".
 - **Atalhos no menu**: "Criar atalhos no menu" (abas Laboratório e Servidor de IA, `numapilot
   shortcuts create`) cria um submenu "numapilot IA" com um atalho por ferramenta criada neste PC:
   chat de IA, JupyterLab, VS Code (navegador e app do PC), PyCharm, terminais, Spyder, n8n, Nod e os

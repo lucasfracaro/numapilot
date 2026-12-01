@@ -326,17 +326,13 @@ and Resizable BAR.
   `work` in Jupyter; conda environments and kernels live in the `numapilot-datasci-home` volume
   and survive updates. JupyterLab on `127.0.0.1:8890` with a token; buttons to open it, copy the
   server address (VS Code, PyCharm) and open a terminal for the course's `conda` commands. Only
-  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. **Spyder on
-  the PC**: "Prepare Spyder" creates the conda environment `ds` (Python 3.12, Spyder, pandas,
-  scikit-learn, matplotlib, seaborn, statsmodels..., conda-forge only) with micromamba, mamba or
-  conda (micromamba is downloaded to `~/.local/bin` when none is installed, no sudo) and a "Spyder
-  (ds)" menu shortcut that opens in the course folder; by default it is also prepared when the
-  container is created. "Copy environment file" / `numapilot datasci env-file` gives the same
-  environment for another PC. CLI: `numapilot datasci up [--dir FOLDER]|down|update|status|url|spyder|pc-spyder|pc-open-spyder|env-file`.
+  runs when turned on (`--restart no`). No GPU: deep learning goes to the lab above. CLI:
+  `numapilot datasci up [--dir FOLDER]|down|update|status|url|spyder|pycharm`.
   **Spyder in the container**: the Spyder button (and `numapilot datasci spyder`) opens Spyder from
   the container on your screen (X11/Xwayland), side by side with JupyterLab, same folder and
   libraries; it is installed when the container is created (checkbox "install Spyder when
-  creating") or on first use. The "Spyder on the PC" row is the same without a container.
+  creating") or on first use. Its menu shortcut "Spyder (nickname)" comes with "Create shortcuts in
+  the menu".
 - **Menu shortcuts**: "Create shortcuts in the menu" (Lab and AI server tabs, `numapilot shortcuts
   create`) makes a "numapilot AI" submenu with one shortcut per tool created on this PC: AI chat,
   JupyterLab, VS Code (browser and PC app), PyCharm, terminals, Spyder, n8n, Nod and the CPU

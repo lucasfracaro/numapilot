@@ -140,8 +140,7 @@ enum Cmd {
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
     /// up [--dir FOLDER] | down | update | status | url |
     /// spyder (opens Spyder from the container) | pycharm (installs PyCharm Community in it,
-    /// adds its shortcut and opens it) |
-    /// pc-spyder (environment ds on the PC with Spyder + menu shortcut) | pc-open-spyder | env-file
+    /// adds its shortcut and opens it)
     #[command(alias = "ciencia-dados")]
     Datasci {
         action: String,
@@ -1005,12 +1004,6 @@ fn real_main() -> Result<()> {
                         c.spawn().map(|_| ()).map_err(|e| e.to_string())
                     })
                 }
-                "pc-spyder" => numapilot::dsenv::setup(&mut log),
-                "pc-open-spyder" => numapilot::dsenv::open(),
-                "env-file" => {
-                    print!("{}", numapilot::dsenv::ENV_YML);
-                    Ok(())
-                }
                 "status" => {
                     let st = datasci::status();
                     let state = match st.state {
@@ -1028,19 +1021,10 @@ fn real_main() -> Result<()> {
                             st.dir.unwrap_or_else(datasci::dir).display()
                         )
                     );
-                    let e = numapilot::dsenv::status();
-                    println!(
-                        "Spyder ({}): {}",
-                        numapilot::dsenv::ENV,
-                        match (&e.env, e.spyder) {
-                            (Some(p), true) => p.display().to_string(),
-                            _ => numapilot::i18n::tr("not prepared").to_string(),
-                        }
-                    );
                     Ok(())
                 }
                 _ => Err(numapilot::i18n::tr(
-                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm",
                 )
                 .to_string()),
             };
