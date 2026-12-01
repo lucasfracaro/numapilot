@@ -75,7 +75,8 @@ fn parse_obj(t: &[String], i: &mut usize) -> Vec<(String, Vdf)> {
             *i += 1;
             break;
         }
-        let key = t[*i].trim_start_matches('"').to_string();
+        // Tokens start with one '"' marker; the value itself may start with a quote ("\"x\"").
+        let key = t[*i].strip_prefix('"').unwrap_or(&t[*i]).to_string();
         *i += 1;
         if *i >= t.len() {
             break;
@@ -84,7 +85,10 @@ fn parse_obj(t: &[String], i: &mut usize) -> Vec<(String, Vdf)> {
             *i += 1;
             v.push((key, Vdf::Obj(parse_obj(t, i))));
         } else {
-            v.push((key, Vdf::Str(t[*i].trim_start_matches('"').to_string())));
+            v.push((
+                key,
+                Vdf::Str(t[*i].strip_prefix('"').unwrap_or(&t[*i]).to_string()),
+            ));
             *i += 1;
         }
     }
@@ -668,6 +672,11 @@ mod tests {
                 .str("x"),
             Some("a \"quoted\" value")
         );
+        // A value that starts and ends with a quote (Steam's keyboard_initial_location_*)
+        // keeps both after a round trip.
+        let q = parse("\"k\"\t\t\"\\\"center-bottom\\\"\"\n");
+        assert_eq!(q.str("k"), Some("\"center-bottom\""));
+        assert_eq!(to_string(&q), "\"k\"\t\t\"\\\"center-bottom\\\"\"\n");
 
         assert_eq!(wrap_option(""), "numapilot run -- %command%");
         assert_eq!(

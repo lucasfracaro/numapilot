@@ -110,7 +110,7 @@ enum Cmd {
         name: Option<String>,
     },
     /// New containers from ready templates (the GUI wizard does the same):
-    /// templates | list | new --template T [--name N] [--nick NICK] [--dir FOLDER] |
+    /// templates | list | new [NAME] --template T [--nick NICK] [--dir FOLDER] |
     /// remove NAME [--data]
     #[command(name = "box", alias = "container")]
     Box {
@@ -1181,6 +1181,18 @@ fn real_main() -> Result<()> {
                         numapilot::t2!(
                             "the folder is not in a Steam library",
                             "a pasta não está numa biblioteca da Steam"
+                        )
+                    );
+                    // Overriding a DLL the game folder does not have only breaks the game's start.
+                    anyhow::ensure!(
+                        action == "steam-off" || dir.join(&p).is_file(),
+                        "{}",
+                        numapilot::tf!(
+                            "{} is not in {}: install ANR FG first (numapilot anr install {})",
+                            "{} não está em {}: instale o ANR FG antes (numapilot anr install {})",
+                            p,
+                            dir.display(),
+                            t
                         )
                     );
                     let (id, _) = app.clone().unwrap_or_default();
