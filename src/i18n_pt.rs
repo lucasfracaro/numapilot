@@ -1752,6 +1752,10 @@ pub const PT: &[(&str, &str)] = &[
         "O Nod precisa do Docker Engine 25 ou mais novo",
     ),
     (
+        "Docker Buildx is missing (Nod's images need BuildKit): sudo pacman -S docker-buildx",
+        "Falta o Docker Buildx (as imagens do Nod precisam do BuildKit): sudo pacman -S docker-buildx",
+    ),
+    (
         "Docker Compose v2 is missing: sudo pacman -S docker-compose",
         "Falta o Docker Compose v2: sudo pacman -S docker-compose",
     ),

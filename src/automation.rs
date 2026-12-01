@@ -200,6 +200,18 @@ fn docker_check() -> Option<Result<(), String>> {
     Some(Ok(()))
 }
 
+/// Nod's Dockerfiles use `COPY --chmod`, which only BuildKit (the buildx plugin) accepts.
+fn buildx_missing() -> bool {
+    !quiet(Command::new("docker").args(["buildx", "version"])).is_some_and(|o| o.status.success())
+}
+
+fn buildx_note() -> String {
+    crate::i18n::tr(
+        "Docker Buildx is missing (Nod's images need BuildKit): sudo pacman -S docker-buildx",
+    )
+    .into()
+}
+
 fn user_name() -> String {
     std::env::var("USER")
         .ok()
@@ -313,6 +325,7 @@ pub fn status() -> Status {
             Some(crate::i18n::tr("Nod needs Docker: sudo pacman -S docker docker-compose").into()),
         ),
         Some(Err(e)) => (State::NoEngine, Some(e)),
+        Some(Ok(())) if buildx_missing() => (State::NoEngine, Some(buildx_note())),
         Some(Ok(())) if !nod_compose_dir().join(".env").is_file() => (State::Missing, None),
         Some(Ok(())) => {
             let running = quiet(&mut compose(&[
@@ -450,6 +463,13 @@ pub fn up(log: &mut dyn FnMut(&str), rebuild: bool) -> Result<(), String> {
     let engine = n8n_engine(docker_ok).ok_or(crate::i18n::tr("no podman/docker"))?;
     n8n_up(&engine, log)?;
     match docker {
+        Some(Ok(())) if buildx_missing() => {
+            return Err(crate::tf!(
+                "Nod not started: {}",
+                "Nod não foi ligado: {}",
+                buildx_note()
+            ));
+        }
         Some(Ok(())) => {
             nod_install(log)?;
             log(&crate::i18n::tr(
