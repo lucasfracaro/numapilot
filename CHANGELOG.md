@@ -9,6 +9,24 @@
   `blockmatch`). New profile option **"Steam game mode: open the nested gamescope anyway"**
   (`present.nested`, experimental) opens it as a window inside the session's with `--backend sdl`.
   The doctor lists, on machines with a game mode session, the profiles that lose something there.
+- Data science: **Spyder on the PC** (`src/dsenv.rs`). "Prepare Spyder" / `numapilot datasci
+  spyder` creates or updates the conda environment `ds` from `~/.config/numapilot/datasci-env.yml`
+  (Python 3.12, Spyder, ipykernel, JupyterLab, pandas, NumPy, SciPy, scikit-learn, statsmodels,
+  matplotlib, seaborn, plotly, openpyxl...; conda-forge only) with micromamba, mamba or conda, in
+  that order; without any it downloads the static micromamba to `~/.local/bin`. Writes a "Spyder
+  (ds)" menu shortcut that opens in the course folder. A new data science container prepares it
+  too (checkbox "prepare with a new container", `SPYDER=0` in `datasci.env` turns it off).
+  `numapilot datasci env-file` prints the environment file for other PCs; `open-spyder` opens it.
+- Lab and containers tab: **Automation: n8n + Nod**. "Create and turn on" starts n8n (container
+  `numapilot-n8n`, data in the `numapilot-n8n` volume, port 5678 on 127.0.0.1) and Nod, n8n's
+  open-source AI agent (cloned to `~/.local/share/numapilot/comunidade/nod` and started with its
+  own Docker Compose stack, port 4310); then "Open: n8n / Nod" (Nod's button copies its access
+  token). Nothing starts at boot: n8n has `--restart no` and Nod gets `numapilot.override.yaml`
+  with `restart: "no"` on every service. Nod needs Docker Engine 25+ with Compose v2 (without it
+  only n8n starts and the tab says why); with both on Docker, n8n joins Nod's network as `n8n`.
+  Without Docker, "Install Docker" opens a terminal that installs `docker`, `docker-compose` and
+  `docker-buildx`, enables `docker.socket` (Docker starts only when used) and adds the user to the
+  `docker` group. CLI: `numapilot automation up|down|update|status|token|install-docker`.
 - ANR tab: installing ANR FG in a game that has numapilot's FSR 4 OptiScaler now removes that
   first and puts ANR's in its place (it used to refuse the folder). `run` says so when the
   profile still asks for FSR 4 INT8.

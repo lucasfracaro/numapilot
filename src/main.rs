@@ -96,8 +96,13 @@ enum Cmd {
     },
     /// Community recipes: show | update [URL] (update with sudo)
     Recipes { action: String, url: Option<String> },
+    /// n8n + Nod (n8n's AI agent) in containers, only started by hand:
+    /// up | down | update | status | token | install-docker
+    #[command(alias = "automacao")]
+    Automation { action: String },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
-    /// up [--dir FOLDER] | down | update | status | url
+    /// up [--dir FOLDER] | down | update | status | url |
+    /// spyder (environment ds on the PC with Spyder + menu shortcut) | open-spyder | env-file
     #[command(alias = "ciencia-dados")]
     Datasci {
         action: String,
@@ -687,6 +692,47 @@ fn real_main() -> Result<()> {
                 ),
             }
         }
+        Cmd::Automation { action } => {
+            use numapilot::automation::{self, State};
+            let mut log = |m: &str| println!("{m}");
+            let r = match action.as_str() {
+                "up" | "on" => automation::up(&mut log, false),
+                "down" | "off" => automation::down(&mut log),
+                "update" => automation::update(&mut log),
+                "install-docker" => automation::install_docker(),
+                "token" => {
+                    let t = automation::nod_token().context(numapilot::i18n::tr(
+                        "Nod is not installed yet (numapilot automation up)",
+                    ))?;
+                    println!("{t}");
+                    Ok(())
+                }
+                "status" => {
+                    let st = automation::status();
+                    let show = |s: State| match s {
+                        State::Running => numapilot::i18n::tr("running"),
+                        State::Stopped => numapilot::t2!("stopped", "parado"),
+                        State::Missing => numapilot::i18n::tr("not installed"),
+                        State::NoEngine => numapilot::i18n::tr("unavailable"),
+                    };
+                    println!("n8n: {}  {}", show(st.n8n), automation::n8n_url());
+                    println!(
+                        "Nod: {}  {}",
+                        show(st.nod),
+                        automation::nod_url(st.nod_port)
+                    );
+                    if let Some(n) = st.nod_note {
+                        println!("     {n}");
+                    }
+                    Ok(())
+                }
+                _ => Err(numapilot::i18n::tr(
+                    "usage: numapilot automation up | down | update | status | token | install-docker",
+                )
+                .to_string()),
+            };
+            r.map_err(|e| anyhow::anyhow!(e))
+        }
         Cmd::Datasci { action, dir } => {
             use numapilot::datasci::{self, State};
             if let Some(d) = dir {
@@ -700,6 +746,12 @@ fn real_main() -> Result<()> {
                 "update" => datasci::update(&mut log),
                 "url" => {
                     println!("{}", datasci::url());
+                    Ok(())
+                }
+                "spyder" => numapilot::dsenv::setup(&mut log),
+                "open-spyder" => numapilot::dsenv::open(),
+                "env-file" => {
+                    print!("{}", numapilot::dsenv::ENV_YML);
                     Ok(())
                 }
                 "status" => {
@@ -719,10 +771,19 @@ fn real_main() -> Result<()> {
                             st.dir.unwrap_or_else(datasci::dir).display()
                         )
                     );
+                    let e = numapilot::dsenv::status();
+                    println!(
+                        "Spyder ({}): {}",
+                        numapilot::dsenv::ENV,
+                        match (&e.env, e.spyder) {
+                            (Some(p), true) => p.display().to_string(),
+                            _ => numapilot::i18n::tr("not prepared").to_string(),
+                        }
+                    );
                     Ok(())
                 }
                 _ => Err(numapilot::i18n::tr(
-                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url",
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | open-spyder | env-file",
                 )
                 .to_string()),
             };

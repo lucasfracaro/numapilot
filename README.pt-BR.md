@@ -301,14 +301,28 @@ link PCIe e Resizable BAR.
 - **Laboratório**: container com JupyterLab, VS Code (navegador ou o do PC por SSH), PyCharm e
   terminal, com PyTorch na GPU e as bibliotecas de dados e ML; lista os containers e os apps de cada
   um. Detalhes em [IA e laboratório](#ia-e-laboratório).
+- **Automação: n8n + Nod**: um botão liga o [n8n](https://n8n.io) (fluxos de automação) e o
+  [Nod](https://github.com/n8n-io/nod) (o agente de IA de código aberto do n8n, que monta e testa
+  fluxos do n8n) em containers, e depois aparecem botões "Abrir" para a página de cada um (o do Nod
+  copia o token de acesso). Nada inicia com o PC (`--restart no`, e um override do Compose com
+  `restart: "no"` no Nod). O n8n roda no Docker ou no Podman; o Nod precisa do Docker Engine 25+
+  com Compose v2 e é montado a partir do repositório dele na primeira vez. Com os dois no Docker, o
+  Nod acha o n8n em `http://n8n:5678`. Sem Docker, o botão **Instalar o Docker** abre um terminal que instala `docker`,
+  `docker-compose` e `docker-buildx`, liga o `docker.socket` (o Docker só inicia quando for usado)
+  e põe você no grupo `docker`. Linha de comando: `numapilot automation up|down|update|status|token|install-docker`.
 - **Ciência de dados (Jupyter + conda)**: substituto leve do Anaconda em qualquer PC com Podman ou
   Docker: a imagem `quay.io/jupyter/datascience-notebook` (JupyterLab, conda e mamba, pandas,
   scikit-learn, matplotlib, statsmodels..., R e Julia). Sua pasta (padrão `~/datasci`) é a `work`
   no Jupyter; ambientes conda e kernels ficam no volume `numapilot-datasci-home` e sobrevivem às
   atualizações. JupyterLab em `127.0.0.1:8890` com token; botões para abrir, copiar o endereço do
   servidor (VS Code, PyCharm) e abrir um terminal para os comandos `conda` do curso. Só roda quando
-  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. CLI:
-  `numapilot datasci up [--dir PASTA]|down|update|status|url`.
+  ligado (`--restart no`). Sem GPU: deep learning fica no laboratório acima. **Spyder no PC**:
+  "Preparar Spyder" cria o ambiente conda `ds` (Python 3.12, Spyder, pandas, scikit-learn,
+  matplotlib, seaborn, statsmodels..., só conda-forge) com micromamba, mamba ou conda (sem nenhum,
+  baixa o micromamba para `~/.local/bin`, sem sudo) e um atalho "Spyder (ds)" no menu que abre na
+  pasta do curso; por padrão também é preparado quando o container é criado. "Copiar arquivo do
+  ambiente" / `numapilot datasci env-file` dá o mesmo ambiente para outro PC. CLI:
+  `numapilot datasci up [--dir PASTA]|down|update|status|url|spyder|open-spyder|env-file`.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do
