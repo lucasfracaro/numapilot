@@ -466,7 +466,7 @@ jogo, com as suas configurações do lsfg-vk) ou "na placa de saída" (lsfg-vk s
 com o backend SDL e uma configuração própria do numapilot em
 `~/.local/state/numapilot/lsfg-vk-output.toml`; o seu `conf.toml` só é lido).
 **Instale antes o Lossless Scaling pela Steam**: o lsfg-vk precisa dele comprado e instalado, no ramo `lsfg-vk`
-(Propriedades → Betas); `numapilot lsfg` (e o painel em Ajustar → Apresentação e em Configurações)
+(Propriedades → Betas); `numapilot lsfg` (e o painel em Ajustar → Apresentação e no topo de Configurações)
 mostra o que falta e instala pelo AUR (`lsfg-vk`) num terminal. Configurações: `lsfg-vk-ui` ou
 `~/.config/lsfg-vk/conf.toml`.
 Mais dois geradores de quadros que não precisam do Lossless Scaling, os que o GOverlay instala (aba

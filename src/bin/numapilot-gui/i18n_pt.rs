@@ -2566,4 +2566,12 @@ pub const PT: &[(&str, &str)] = &[
         "O apelido só muda o menu: o container continua com o nome dele. Vazio = o nome real do container.",
     ),
     ("Data science", "Ciência de dados"),
+    (
+        "Frame generation (Lossless Scaling)",
+        "Geração de quadros (Lossless Scaling)",
+    ),
+    (
+        "lsfg-vk-ui not found: it comes with lsfg-vk 2.x and needs Qt 6 (sudo pacman -S qt6-base qt6-declarative)",
+        "lsfg-vk-ui não encontrado: vem com o lsfg-vk 2.x e precisa do Qt 6 (sudo pacman -S qt6-base qt6-declarative)",
+    ),
 ];

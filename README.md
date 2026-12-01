@@ -481,7 +481,7 @@ card" (lsfg-vk in the game, with your own lsfg-vk settings) or "on the output ca
 inside gamescope, with its SDL backend and a config of numapilot's own in
 `~/.local/state/numapilot/lsfg-vk-output.toml`; your `conf.toml` is only read). **Install Lossless Scaling through Steam first**: lsfg-vk needs it bought and installed, on the
 `lsfg-vk` branch (Properties → Betas); `numapilot lsfg` (and the panel in Adjust → Presentation
-and in Settings) shows what is missing and installs it from the AUR (`lsfg-vk`) in a terminal.
+and at the top of Settings) shows what is missing and installs it from the AUR (`lsfg-vk`) in a terminal.
 Its settings: `lsfg-vk-ui` or `~/.config/lsfg-vk/conf.toml`.
 Two more frame generators that need no Lossless Scaling, the ones GOverlay installs (Frame
 Generation tab), also in the Presentation block, both inside the game on its card: **MAKO FG**
