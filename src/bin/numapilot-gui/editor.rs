@@ -1200,6 +1200,17 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 if gs_on != ed.p.gamescope.is_some() {
                     ed.p.gamescope = gs_on.then(numapilot::profiles::Gamescope::default);
                 }
+                if ed.p.gamescope.is_none()
+                    && ed.p.present.as_ref().is_some_and(numapilot::present::needs_gamescope)
+                {
+                    ui.label(
+                        RichText::new(crate::i18n::tr(
+                            "The presentation block below still opens gamescope (fullscreen): turn it off, or choose no upscaling and a generator on the game's card.",
+                        ))
+                        .small()
+                        .color(crate::theme::warn()),
+                    );
+                }
                 if let Some(g) = ed.p.gamescope.as_mut() {
                     let opt_num = |ui: &mut egui::Ui, v: &mut Option<u32>, def: u32, max: u32| {
                         let mut on = v.is_some();

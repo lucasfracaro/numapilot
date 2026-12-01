@@ -570,6 +570,10 @@ pub const PT: &[(&str, &str)] = &[
         "(não instalado: sudo pacman -S gamescope)",
     ),
     ("Open inside gamescope", "Abrir dentro do gamescope"),
+    (
+        "The presentation block below still opens gamescope (fullscreen): turn it off, or choose no upscaling and a generator on the game's card.",
+        "O bloco de apresentação abaixo ainda abre o gamescope (tela cheia): desligue-o, ou escolha sem upscaling e um gerador na placa do jogo.",
+    ),
     ("gamescope card", "Placa do gamescope"),
     ("same as the game", "a mesma do jogo"),
     ("the one with the monitor", "a que tem o monitor"),
