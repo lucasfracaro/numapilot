@@ -508,7 +508,7 @@ pub fn tools_window(app: &mut App, ctx: &egui::Context) {
                 .is_some_and(|l| l.iter().any(|a| a.id == "numapilot-pycharm"));
             if !pycharm
                 && ui
-                    .button(crate::i18n::tr("Install PyCharm Community"))
+                    .button(crate::i18n::tr("Install PyCharm"))
                     .on_hover_text(crate::i18n::tr(
                         "Downloads PyCharm from JetBrains once (about 1 GB, SHA-256 checked) and installs it in the container's home, with a menu shortcut and a tab button",
                     ))

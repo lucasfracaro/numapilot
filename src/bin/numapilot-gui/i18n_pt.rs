@@ -2689,7 +2689,7 @@ pub const PT: &[(&str, &str)] = &[
         "Programas com entrada de menu dentro do container. \"menu\" cria um atalho em \"numapilot IA\" (liga o container, abre o programa nesta tela e desliga quando ele fecha); \"aba\" põe um botão nas abas Laboratório e Servidor de IA.",
     ),
     ("read again", "ler de novo"),
-    ("Install PyCharm Community", "Instalar o PyCharm Community"),
+    ("Install PyCharm", "Instalar o PyCharm"),
     (
         "Downloads PyCharm from JetBrains once (about 1 GB, SHA-256 checked) and installs it in the container's home, with a menu shortcut and a tab button",
         "Baixa o PyCharm da JetBrains uma vez (cerca de 1 GB, com SHA-256 conferido) e instala na pasta pessoal do container, com atalho no menu e botão na aba",
