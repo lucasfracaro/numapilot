@@ -327,6 +327,48 @@ pub fn write_shortcut(m: &Manager, prefix: &Path) -> Result<PathBuf, String> {
     Ok(p)
 }
 
+/// conda-forge's libdrm is older than the one the system's Mesa was built against, so Qt
+/// (Spyder, with QtWebEngine) fails to load the GLX driver ("undefined symbol
+/// amdgpu_va_manager_query_sw_info") and aborts. These activation hooks preload the system's
+/// libdrm whenever the environment is active (`run`, the menu shortcut, `conda activate`).
+const DRM_ACTIVATE: &str = r#"# Made by numapilot: use the system's libdrm (the environment's is older than Mesa's).
+for _np_d in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib; do
+  if [ -e "$_np_d/libdrm_amdgpu.so.1" ] && [ -e "$_np_d/libdrm.so.2" ]; then
+    export NUMAPILOT_LD_PRELOAD_BACKUP="${LD_PRELOAD:-}"
+    export LD_PRELOAD="$_np_d/libdrm.so.2 $_np_d/libdrm_amdgpu.so.1${LD_PRELOAD:+ $LD_PRELOAD}"
+    break
+  fi
+done
+unset _np_d
+"#;
+const DRM_DEACTIVATE: &str = r#"# Made by numapilot (see activate.d/numapilot-system-libdrm.sh).
+if [ -n "${NUMAPILOT_LD_PRELOAD_BACKUP+x}" ]; then
+  if [ -n "$NUMAPILOT_LD_PRELOAD_BACKUP" ]; then
+    export LD_PRELOAD="$NUMAPILOT_LD_PRELOAD_BACKUP"
+  else
+    unset LD_PRELOAD
+  fi
+  unset NUMAPILOT_LD_PRELOAD_BACKUP
+fi
+"#;
+const DRM_HOOK: &str = "numapilot-system-libdrm.sh";
+
+/// Writes the libdrm activation hooks into the environment (idempotent).
+pub fn write_drm_hooks(prefix: &Path) -> Result<(), String> {
+    for (dir, text) in [
+        ("activate.d", DRM_ACTIVATE),
+        ("deactivate.d", DRM_DEACTIVATE),
+    ] {
+        let d = prefix.join("etc/conda").join(dir);
+        std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
+        let f = d.join(DRM_HOOK);
+        if std::fs::read_to_string(&f).ok().as_deref() != Some(text) {
+            std::fs::write(&f, text).map_err(|e| format!("{}: {e}", f.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Creates or updates the `ds` environment with Spyder and writes the menu shortcut.
 pub fn setup(log: &mut dyn FnMut(&str)) -> Result<(), String> {
     let m = match manager() {
@@ -350,6 +392,7 @@ pub fn setup(log: &mut dyn FnMut(&str)) -> Result<(), String> {
     });
     run(log, Command::new(&m.bin).args(m.apply_args(exists, &file)))?;
     let prefix = env_prefix(&m).ok_or(crate::i18n::tr("the environment was not created"))?;
+    write_drm_hooks(&prefix)?;
     let sc = write_shortcut(&m, &prefix)?;
     log(&crate::tf!(
         "Spyder ready: \"Spyder (ds)\" in the application menu ({}), opens in {}",
@@ -363,9 +406,11 @@ pub fn setup(log: &mut dyn FnMut(&str)) -> Result<(), String> {
 /// Opens Spyder from the environment (detached).
 pub fn open() -> Result<(), String> {
     let m = manager().ok_or(crate::i18n::tr("Spyder is not prepared yet"))?;
-    if !spyder_ready(&m) {
-        return Err(crate::i18n::tr("Spyder is not prepared yet").into());
-    }
+    let prefix = env_prefix(&m)
+        .filter(|p| p.join("bin/spyder").is_file())
+        .ok_or(crate::i18n::tr("Spyder is not prepared yet"))?;
+    // Environments made before the hooks existed get them here.
+    let _ = write_drm_hooks(&prefix);
     let p = m.run_prefix();
     Command::new(&p[0])
         .args(&p[1..])
@@ -388,6 +433,26 @@ mod tests {
             kind: Kind::Micromamba,
             bin: "/usr/bin/micromamba".into(),
         }
+    }
+
+    #[test]
+    fn drm_hooks_are_written_once_and_restore_ld_preload() {
+        let d = std::env::temp_dir().join(format!("np-drm-{}", std::process::id()));
+        write_drm_hooks(&d).unwrap();
+        write_drm_hooks(&d).unwrap();
+        let a = std::fs::read_to_string(d.join("etc/conda/activate.d").join(DRM_HOOK)).unwrap();
+        assert!(a.contains("libdrm_amdgpu.so.1"));
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(format!(
+                "LD_PRELOAD=keep; . '{0}/etc/conda/activate.d/{1}'; . '{0}/etc/conda/deactivate.d/{1}'; echo \"$LD_PRELOAD\"",
+                d.display(),
+                DRM_HOOK
+            ))
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "keep");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
