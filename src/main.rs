@@ -5249,6 +5249,11 @@ fn print_launcher_sync(key: &str, profile: Option<&Profile>) {
     if numapilot::util::is_root() {
         return;
     }
+    if let Some(p) = profile
+        && let Ok(true) = numapilot::desktop::refresh_shortcut(key, &p.label)
+    {
+        numapilot::desktop::refresh_menu();
+    }
     let r = numapilot::desktop::sync_launchers(key, profile, None);
     for (f, _) in &r.wrapped {
         println!(

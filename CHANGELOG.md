@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Menu shortcuts update themselves** when a setting they show changes: container nickname,
+  apps chosen in "tools…", saved AI models, the lab settings that name or add tools, a container
+  created or removed. The interface's background loop watches these (`launchers::Watch`) and
+  rewrites only the shortcut files that differ, reading the menu again only when something changed;
+  the "update the AI menu" button is no longer needed for that. Saving a choice also renames the
+  shortcut numapilot made for it (`desktop::refresh_shortcut`); the rest of the choice is read by
+  `numapilot run` when the program opens.
 - Data science: **Spyder opens as a native Wayland client** on Wayland desktops. Through Xwayland
   (no shared memory with the host, no GPU) every redraw went over the X socket and KWin's main
   thread stalled with it ("main thread was hanging"), freezing the mouse. The container now gets

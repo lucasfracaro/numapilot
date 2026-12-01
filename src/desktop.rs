@@ -652,9 +652,9 @@ pub fn shortcut_content(
     categories: &str,
 ) -> String {
     let exec: Vec<String> = argv.iter().map(|a| exec_arg(a)).collect();
-    let name = name.replace('\n', " ");
+    let (n, c) = shortcut_names(name);
     format!(
-        "[Desktop Entry]\nType=Application\nName={name} (numapilot)\nComment=Opens {name} through numapilot, with its saved adjustment\nExec={} run -- {}\nIcon={icon}\nTerminal=false\nCategories={categories}\n{MARK}\n{KEY_LINE}{key}\n",
+        "[Desktop Entry]\nType=Application\n{n}\n{c}\nExec={} run -- {}\nIcon={icon}\nTerminal=false\nCategories={categories}\n{MARK}\n{KEY_LINE}{key}\n",
         exec_arg(bin),
         exec.join(" ")
     )
@@ -713,6 +713,53 @@ pub fn create_shortcut(key: &str, name: &str, argv: &[String]) -> std::io::Resul
     Ok(dest)
 }
 
+/// Name and comment lines of a shortcut that opens `name` through numapilot.
+fn shortcut_names(name: &str) -> (String, String) {
+    let name = name.replace('\n', " ");
+    (
+        format!("Name={name} (numapilot)"),
+        format!("Comment=Opens {name} through numapilot, with its saved adjustment"),
+    )
+}
+
+/// After a choice is saved: the shortcut numapilot made for it (if any) takes the choice's
+/// current name. The command stays: `numapilot run` reads the rest of the choice when it opens
+/// the program, so it needs no rewrite. Ok(true) = the file changed.
+pub fn refresh_shortcut(key: &str, name: &str) -> std::io::Result<bool> {
+    if name.trim().is_empty() {
+        return Ok(false);
+    }
+    let Some(p) = own_shortcut(key) else {
+        return Ok(false);
+    };
+    let text = fs::read_to_string(&p)?;
+    let out = refreshed_names(&text, name);
+    if out == text {
+        return Ok(false);
+    }
+    fs::write(&p, out).map(|_| true)
+}
+
+fn refreshed_names(text: &str, name: &str) -> String {
+    let (n, c) = shortcut_names(name);
+    let mut in_entry = false;
+    let mut out = String::new();
+    for l in text.lines() {
+        if l.trim_start().starts_with('[') {
+            in_entry = l.trim() == "[Desktop Entry]";
+        }
+        if in_entry && l.starts_with("Name=") {
+            out.push_str(&n);
+        } else if in_entry && l.starts_with("Comment=") {
+            out.push_str(&c);
+        } else {
+            out.push_str(l);
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// Deletes the shortcut numapilot made for this program. Ok(false) = there was none.
 pub fn remove_shortcut(key: &str) -> std::io::Result<bool> {
     match own_shortcut(key) {
@@ -746,6 +793,33 @@ mod tests {
         assert_eq!(
             exec_program(exec_line(&c).unwrap()).as_deref(),
             Some("/usr/local/bin/numapilot")
+        );
+    }
+
+    #[test]
+    fn saved_shortcut_takes_the_new_name() {
+        let c = shortcut_content(
+            "/e/a",
+            "Old",
+            &["/e/a".into()],
+            "/bin/numapilot",
+            "x",
+            "Game;",
+        );
+        let r = refreshed_names(&c, "New");
+        assert!(r.contains("Name=New (numapilot)\n"));
+        assert!(r.contains("Comment=Opens New through numapilot"));
+        assert!(!r.contains("Old"));
+        assert_eq!(
+            r,
+            shortcut_content(
+                "/e/a",
+                "New",
+                &["/e/a".into()],
+                "/bin/numapilot",
+                "x",
+                "Game;"
+            )
         );
     }
 
