@@ -1839,6 +1839,10 @@ pub const PT: &[(&str, &str)] = &[
         "Instalando o Spyder no container (alguns minutos, só depois de criar)",
     ),
     (
+        "Installing Qt's Wayland support in the container",
+        "Instalando o suporte do Qt ao Wayland no container",
+    ),
+    (
         "no X11 screen (DISPLAY): Spyder needs a desktop session with X11 or Xwayland",
         "sem tela X11 (DISPLAY): o Spyder precisa de uma sessão gráfica com X11 ou Xwayland",
     ),

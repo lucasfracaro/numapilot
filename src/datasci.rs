@@ -21,7 +21,10 @@ pub const IMAGE: &str = "quay.io/jupyter/datascience-notebook:latest";
 pub const PORT: u16 = 8890;
 /// Label with the host folder the container was created with (a new folder recreates it).
 /// (Renamed when the container needs new options, so older containers are recreated once.)
-const DIR_LABEL: &str = "numapilot.datasci.folder";
+const DIR_LABEL: &str = "numapilot.datasci.dir";
+/// Where this session's Wayland socket is mounted inside the container (see `run_args`).
+const WL_DIR: &str = "/tmp/numapilot-wayland";
+const WL_SOCKET: &str = "/tmp/numapilot-wayland/wayland-0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -138,7 +141,14 @@ pub fn server_url() -> String {
 }
 
 /// Arguments of `ENGINE run` that create the container.
-pub fn run_args(engine: &str, dir: &Path, token: &str, uid: u32, gid: u32) -> Vec<String> {
+pub fn run_args(
+    engine: &str,
+    dir: &Path,
+    token: &str,
+    uid: u32,
+    gid: u32,
+    wayland: Option<&Path>,
+) -> Vec<String> {
     let dir = dir.to_string_lossy();
     let mut v: Vec<String> = [
         "run",
@@ -169,6 +179,12 @@ pub fn run_args(engine: &str, dir: &Path, token: &str, uid: u32, gid: u32) -> Ve
     .iter()
     .map(|s| s.to_string())
     .collect();
+    // Spyder as a native Wayland client: through Xwayland (no shared memory with the host, no
+    // GPU) every redraw goes over the X socket and KWin's main thread stalls with it, which
+    // freezes the mouse.
+    if let Some(w) = wayland {
+        v.extend(["-v".into(), format!("{}:{WL_SOCKET}:ro", w.display())]);
+    }
     if engine.ends_with("podman") {
         // Rootless Podman: the PC user becomes jovyan (1000:100) inside, so the course folder
         // stays writable on both sides.
@@ -295,7 +311,14 @@ pub fn up(log: &mut dyn FnMut(&str)) -> Result<(), String> {
     let (uid, gid) = ids();
     run(
         log,
-        Command::new(&engine).args(run_args(&engine, &dir, &token(), uid, gid)),
+        Command::new(&engine).args(run_args(
+            &engine,
+            &dir,
+            &token(),
+            uid,
+            gid,
+            wayland_socket().as_deref(),
+        )),
     )?;
     log(&crate::tf!(
         "Folder {} = work in JupyterLab",
@@ -360,6 +383,7 @@ pub fn spyder_install(engine: &str, log: &mut dyn FnMut(&str)) -> Result<(), Str
             "-c",
             "conda-forge",
             "spyder",
+            "qt-wayland",
         ]),
     )
 }
@@ -400,6 +424,64 @@ pub fn wildcard_xauth(data: &[u8], display: &str) -> Vec<u8> {
     }
     out
 }
+
+/// This session's Wayland socket, if the desktop is Wayland.
+fn wayland_socket() -> Option<PathBuf> {
+    let name = std::env::var_os("WAYLAND_DISPLAY").filter(|n| !n.is_empty())?;
+    let name = PathBuf::from(name);
+    let path = if name.is_absolute() {
+        name
+    } else {
+        PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR")?).join(name)
+    };
+    use std::os::unix::fs::FileTypeExt;
+    std::fs::metadata(&path)
+        .ok()
+        .filter(|m| m.file_type().is_socket())
+        .map(|_| path)
+}
+
+/// The container has the Wayland socket and Qt's Wayland plugin (installs the plugin if missing).
+fn spyder_wayland(engine: &str, log: &mut dyn FnMut(&str)) -> bool {
+    let has = |test: &str| {
+        quiet(Command::new(engine).args([
+            "exec",
+            NAME,
+            "test",
+            test,
+            if test == "-S" { WL_SOCKET } else { WL_PLUGIN },
+        ]))
+        .is_some_and(|o| o.status.success())
+    };
+    if !has("-S") {
+        return false;
+    }
+    if !has("-e") {
+        log(&crate::i18n::tr(
+            "Installing Qt's Wayland support in the container",
+        ));
+        let _ = run(
+            log,
+            Command::new(engine).args([
+                "exec",
+                NAME,
+                "mamba",
+                "install",
+                "-y",
+                "-q",
+                "-n",
+                "base",
+                "-c",
+                "conda-forge",
+                "qt-wayland",
+            ]),
+        );
+    }
+    has("-e")
+}
+
+/// Qt 5 Wayland platform plugin from conda-forge's `qt-wayland`.
+const WL_PLUGIN: &str = "/opt/conda/plugins/platforms/libqwayland-generic.so";
 
 /// Copies this session's X11 cookie into the container (path inside it), if there is one.
 fn share_xauth(engine: &str, display: &str) -> Option<&'static str> {
@@ -457,11 +539,21 @@ pub fn spyder_open(log: &mut dyn FnMut(&str)) -> Result<(), String> {
         .ok_or(crate::i18n::tr(
             "no X11 screen (DISPLAY): Spyder needs a desktop session with X11 or Xwayland",
         ))?;
+    // Wayland first (KWin no longer waits on Xwayland), X11 if that fails.
+    let qpa = if spyder_wayland(&engine, log) {
+        "wayland;xcb"
+    } else {
+        "xcb"
+    };
     let mut c = Command::new(&engine);
     c.args(["exec", "-d", "-w", "/home/jovyan/work"])
         .args(["-e", &format!("DISPLAY={display}")])
-        .args(["-e", "QT_QPA_PLATFORM=xcb"])
-        .args(["-e", "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu"])
+        .args(["-e", &format!("QT_QPA_PLATFORM={qpa}")]);
+    if qpa != "xcb" {
+        c.args(["-e", &format!("WAYLAND_DISPLAY={WL_SOCKET}")])
+            .args(["-e", &format!("XDG_RUNTIME_DIR={WL_DIR}")]);
+    }
+    c.args(["-e", "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu"])
         .args(["-e", "QTWEBENGINE_DISABLE_SANDBOX=1"]);
     if let Some(x) = share_xauth(&engine, &display) {
         c.args(["-e", &format!("XAUTHORITY={x}")]);
@@ -517,7 +609,14 @@ mod tests {
 
     #[test]
     fn run_args_local_only_no_restart_and_folder_mounted() {
-        let a = run_args("podman", Path::new("/home/lucas/mba"), "tok", 1000, 1000);
+        let a = run_args(
+            "podman",
+            Path::new("/home/lucas/mba"),
+            "tok",
+            1000,
+            1000,
+            None,
+        );
         let s = a.join(" ");
         assert!(s.contains("--restart no"));
         assert!(s.contains("-p 127.0.0.1:8890:8888"));
@@ -525,9 +624,13 @@ mod tests {
         assert!(s.contains("-v numapilot-datasci-home:/home/jovyan"));
         assert!(s.contains("JUPYTER_TOKEN=tok"));
         assert!(s.contains("--userns keep-id:uid=1000,gid=100"));
-        assert!(s.contains("numapilot.datasci.folder=/home/lucas/mba"));
+        assert!(s.contains("numapilot.datasci.dir=/home/lucas/mba"));
+        assert!(!s.contains("wayland"));
         assert!(s.contains("-v /tmp/.X11-unix:/tmp/.X11-unix:ro"));
         assert_eq!(a.last().map(String::as_str), Some(IMAGE));
+        let w = Path::new("/run/user/1000/wayland-1");
+        let s = run_args("podman", Path::new("/x"), "t", 1000, 1000, Some(w)).join(" ");
+        assert!(s.contains("-v /run/user/1000/wayland-1:/tmp/numapilot-wayland/wayland-0:ro"));
     }
 
     #[test]
@@ -560,10 +663,10 @@ mod tests {
     #[test]
     fn docker_maps_other_user_ids() {
         let d = Path::new("/x");
-        let s = run_args("docker", d, "t", 1001, 1001).join(" ");
+        let s = run_args("docker", d, "t", 1001, 1001, None).join(" ");
         assert!(s.contains("--user root") && s.contains("NB_UID=1001"));
         assert!(!s.contains("--userns"));
-        let s = run_args("docker", d, "t", 1000, 1000).join(" ");
+        let s = run_args("docker", d, "t", 1000, 1000, None).join(" ");
         assert!(!s.contains("NB_UID") && !s.contains("--userns"));
     }
 }

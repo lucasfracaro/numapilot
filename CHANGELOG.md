@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Data science: **Spyder opens as a native Wayland client** on Wayland desktops. Through Xwayland
+  (no shared memory with the host, no GPU) every redraw went over the X socket and KWin's main
+  thread stalled with it ("main thread was hanging"), freezing the mouse. The container now gets
+  the session's Wayland socket (read-only) and conda-forge's `qt-wayland`; Spyder runs with
+  `QT_QPA_PLATFORM=wayland;xcb` (X11 still the fallback). The container label changed, so an
+  existing container is recreated once (folder and conda environments are kept).
 - Data science: **Spyder on the PC removed** (`src/dsenv.rs`, `datasci pc-spyder|pc-open-spyder|env-file`,
   the "Spyder on the PC" row): Spyder now lives only in the data science container, with its own
   menu shortcut.
