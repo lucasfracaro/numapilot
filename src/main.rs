@@ -982,8 +982,13 @@ fn real_main() -> Result<()> {
                     Ok(())
                 }
                 "spyder" => datasci::spyder_open(&mut log),
-                "pycharm" => datasci::up(&mut log)
+                "pycharm" => {
+                    let was_on = numapilot::ctapps::running(datasci::NAME);
+                    datasci::up(&mut log)
                     .and_then(|_| numapilot::ctapps::pycharm_setup(datasci::NAME, &mut log))
+                    // Off again when this turned it on: the shortcut below turns it on and
+                    // off with PyCharm.
+                    .and_then(|p| if was_on { Ok(p) } else { datasci::down(&mut log).map(|_| p) })
                     .and_then(|p| {
                         use std::os::unix::process::CommandExt;
                         let mut c = std::process::Command::new(numapilot::launchers::gui_bin());
@@ -998,7 +1003,8 @@ fn real_main() -> Result<()> {
                             });
                         }
                         c.spawn().map(|_| ()).map_err(|e| e.to_string())
-                    }),
+                    })
+                }
                 "pc-spyder" => numapilot::dsenv::setup(&mut log),
                 "pc-open-spyder" => numapilot::dsenv::open(),
                 "env-file" => {
