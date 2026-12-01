@@ -505,14 +505,27 @@ fn container_names(app: &mut App, ui: &mut egui::Ui) {
     egui::CollapsingHeader::new(crate::i18n::tr("Container nicknames (shown in the shortcuts)"))
         .id_salt("container-names")
         .show(ui, |ui| {
-            for (key, what) in BACKENDS.iter().filter(|(k, _)| exists(k)) {
-                let id = egui::Id::unique(("container-name", *key));
+            let made: Vec<(String, String)> = present
+                .as_deref()
+                .map(numapilot::boxes::apps_from)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|b| (format!("c:{}", b.name), b.name))
+                .collect();
+            let rows: Vec<(&str, &str)> = BACKENDS
+                .iter()
+                .filter(|(k, _)| exists(k))
+                .map(|(k, w)| (*k, crate::i18n::tr(w)))
+                .chain(made.iter().map(|(k, n)| (k.as_str(), n.as_str())))
+                .collect();
+            for (key, what) in rows {
+                let id = egui::Id::unique(("container-name", key));
                 let mut text: String = ui.data_mut(|d| {
                     d.get_temp_mut_or_insert_with(id, || launchers::container_name(key))
                         .clone()
                 });
                 ui.horizontal(|ui| {
-                    ui.label(crate::i18n::tr(what));
+                    ui.label(what);
                     let r = ui.add(
                         egui::TextEdit::singleline(&mut text)
                             .desired_width(200.0)
@@ -585,6 +598,8 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
 
     egui::ScrollArea::vertical().show(ui, |ui| {
         shortcuts_row(app, ui);
+        crate::newbox::ui(app, ui, &containers);
+        ui.add_space(6.0);
         // ---- lab ----
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_width(ui.available_width());

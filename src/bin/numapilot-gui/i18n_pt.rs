@@ -2574,4 +2574,80 @@ pub const PT: &[(&str, &str)] = &[
         "lsfg-vk-ui not found: it comes with lsfg-vk 2.x and needs Qt 6 (sudo pacman -S qt6-base qt6-declarative)",
         "lsfg-vk-ui não encontrado: vem com o lsfg-vk 2.x e precisa do Qt 6 (sudo pacman -S qt6-base qt6-declarative)",
     ),
+    ("My containers", "Meus containers"),
+    ("New container…", "Novo container…"),
+    (
+        "Creates a container from a ready template (Jupyter, VS Code, chat, database, Ubuntu...) step by step",
+        "Cria um container a partir de um modelo pronto (Jupyter, VS Code, chat, banco de dados, Ubuntu...) passo a passo",
+    ),
+    (
+        "None yet. \"New container…\" makes one in a few clicks and adds it to the menu shortcuts.",
+        "Nenhum ainda. \"Novo container…\" cria um em poucos cliques e põe nos atalhos do menu.",
+    ),
+    ("Open", "Abrir"),
+    (
+        "Same as the menu shortcut: turns it on, opens it and turns it off when you close it",
+        "Igual ao atalho do menu: liga, abre e desliga quando você fecha",
+    ),
+    ("copy password", "copiar senha"),
+    (
+        "Password or token of the page or database",
+        "Senha ou token da página ou do banco de dados",
+    ),
+    ("Password copied", "Senha copiada"),
+    (
+        "The container and its menu shortcut go away. Files in the shared folder on the PC stay.",
+        "O container e o atalho dele no menu somem. Os arquivos da pasta compartilhada no PC ficam.",
+    ),
+    (
+        "also erase its data volume (settings, history, database)",
+        "apagar também o volume de dados (configurações, histórico, banco de dados)",
+    ),
+    ("New container", "Novo container"),
+    (
+        "Quick guide: what is a container?",
+        "Guia rápido: o que é um container?",
+    ),
+    ("1. Choose what you want", "1. Escolha o que você quer"),
+    ("2. Give it a name", "2. Dê um nome"),
+    ("Nickname:", "Apelido:"),
+    ("e.g. MBA classes", "ex.: Aulas do MBA"),
+    (
+        "Shown in the menu between parentheses, \"JupyterLab (MBA classes)\". It can be changed later.",
+        "Aparece no menu entre parênteses, \"JupyterLab (Aulas do MBA)\". Dá para mudar depois.",
+    ),
+    ("Real name:", "Nome real:"),
+    (
+        "The container's own name (podman/docker). It can't be changed later; the nickname can.",
+        "O nome do próprio container (podman/docker). Não dá para mudar depois; o apelido dá.",
+    ),
+    ("Folder of the PC:", "Pasta do PC:"),
+    ("Port:", "Porta:"),
+    (
+        "Real name: use letters, digits, '.', '_' or '-', starting with a letter or digit.",
+        "Nome real: use letras, números, '.', '_' ou '-', começando por letra ou número.",
+    ),
+    (
+        "There is already a container with this name.",
+        "Já existe um container com esse nome.",
+    ),
+    ("3. Review and create", "3. Confira e crie"),
+    (
+        "It opens in its own window from the menu shortcut (\"numapilot AI\"), which turns it on and off for you.",
+        "Abre numa janela própria pelo atalho do menu (\"numapilot IA\"), que liga e desliga ele para você.",
+    ),
+    (
+        "The menu shortcut turns it on and opens a terminal in it; the password is in \"copy password\".",
+        "O atalho do menu liga e abre um terminal nele; a senha está em \"copiar senha\".",
+    ),
+    (
+        "The menu shortcut opens a terminal inside it; programs installed there can be exported to the menu with distrobox-export.",
+        "O atalho do menu abre um terminal dentro dela; programas instalados ali vão para o menu com o distrobox-export.",
+    ),
+    ("Command that will run", "Comando que vai rodar"),
+    (
+        "The password is made when creating and kept in ~/.config/numapilot/box-secrets.env.",
+        "A senha é criada junto com o container e guardada em ~/.config/numapilot/box-secrets.env.",
+    ),
+    ("Create (slow the 1st time)", "Criar (demora na 1ª vez)"),
 ];

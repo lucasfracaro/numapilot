@@ -9,6 +9,7 @@ pub mod backup;
 pub mod bench;
 pub mod boards;
 pub mod bootcfg;
+pub mod boxes;
 pub mod cgroup;
 pub mod clock;
 pub mod cmdline;

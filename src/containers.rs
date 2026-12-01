@@ -30,6 +30,8 @@ pub struct Container {
     pub status: String,
     pub kind: Kind,
     pub ports: Vec<Port>,
+    /// Container labels (numapilot's own ones describe the containers made by the wizard).
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -119,7 +121,16 @@ pub fn parse_list(engine: &str, out: &str, lab: &str, llm: &str) -> Vec<Containe
                         .collect()
                 })
                 .unwrap_or_default();
+            let labels = c["Labels"]
+                .as_object()
+                .map(|m| {
+                    m.iter()
+                        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
             v.push(Container {
+                labels,
                 id: c["Id"].as_str().unwrap_or("").chars().take(12).collect(),
                 kind: kind_of(&name, &c["Labels"], lab, llm),
                 name,
@@ -144,9 +155,14 @@ pub fn parse_list(engine: &str, out: &str, lab: &str, llm: &str) -> Vec<Containe
                         .map(|(k, v)| (k.to_string(), Value::String(v.to_string())))
                 })
                 .collect();
+            let kind = kind_of(&name, &Value::Object(labels.clone()), lab, llm);
             v.push(Container {
+                labels: labels
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                    .collect(),
                 id: c["ID"].as_str().unwrap_or("").to_string(),
-                kind: kind_of(&name, &Value::Object(labels), lab, llm),
+                kind,
                 name,
                 image: c["Image"].as_str().unwrap_or("").to_string(),
                 running: c["State"].as_str() == Some("running"),

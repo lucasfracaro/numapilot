@@ -26,6 +26,8 @@ enum Backend {
     Datasci,
     Automation,
     AiApp(numapilot::aiapps::AiApp),
+    /// Container made by the "New container" wizard.
+    Custom(numapilot::boxes::App),
 }
 
 impl Backend {
@@ -36,6 +38,7 @@ impl Backend {
             Backend::Datasci => "datasci".into(),
             Backend::Automation => "automation".into(),
             Backend::AiApp(a) => a.unit(),
+            Backend::Custom(b) => format!("c-{}", b.name),
         }
     }
 
@@ -46,6 +49,7 @@ impl Backend {
             Backend::Datasci => crate::i18n::tr("data science").into(),
             Backend::Automation => "n8n + Nod".into(),
             Backend::AiApp(a) => a.name.clone(),
+            Backend::Custom(b) => numapilot::launchers::container_name(&format!("c:{}", b.name)),
         }
     }
 
@@ -61,6 +65,7 @@ impl Backend {
                 let s = numapilot::automation::status();
                 s.n8n == numapilot::automation::State::Running
             }
+            Backend::Custom(b) => container_running(&b.name),
             Backend::AiApp(a) => numapilot::aiapps::running(std::slice::from_ref(a))
                 .first()
                 .copied()
@@ -79,6 +84,7 @@ impl Backend {
             Backend::Llm => gfx(&["llm", "up"]),
             Backend::Datasci => cli(&["datasci", "up"]),
             Backend::Automation => cli(&["automation", "up"]),
+            Backend::Custom(b) => engine_cmd(&["start", &b.name]),
             Backend::AiApp(a) => {
                 let cfg = numapilot::config::Config::load().unwrap_or_default();
                 a.up_argv(&numapilot::topo::Topology::load(&cfg))
@@ -98,6 +104,7 @@ impl Backend {
             Backend::Datasci => cli(&["datasci", "down"]),
             Backend::Automation => cli(&["automation", "down"]),
             Backend::AiApp(a) => a.down_argv(),
+            Backend::Custom(b) => engine_cmd(&["stop", &b.name]),
         }
     }
 
@@ -111,8 +118,15 @@ impl Backend {
             Backend::Datasci => Some(numapilot::datasci::PORT),
             Backend::Automation => Some(numapilot::automation::N8N_PORT),
             Backend::AiApp(a) => Some(a.port),
+            Backend::Custom(b) => numapilot::boxes::port_of(&b.url),
         }
     }
+}
+
+fn engine_cmd(args: &[&str]) -> Vec<String> {
+    let mut v = vec![numapilot::containers::engine().unwrap_or_else(|| "podman".into())];
+    v.extend(args.iter().map(|s| s.to_string()));
+    v
 }
 
 fn container_running(name: &str) -> bool {
@@ -137,6 +151,8 @@ enum Show {
     PyCharm,
     /// Terminal inside a container.
     Terminal(String),
+    /// Terminal running a command (argv).
+    TerminalCmd(Vec<String>),
     /// Spyder from the data science container.
     DatasciSpyder,
 }
@@ -206,6 +222,39 @@ fn resolve(id: &str) -> Option<(Backend, Show)> {
                     }),
                 ),
             )
+        }
+        _ if id.starts_with("box-") => {
+            let name = &id["box-".len()..];
+            let b = numapilot::boxes::apps()
+                .into_iter()
+                .find(|b| b.name == name)?;
+            let secret = numapilot::boxes::secret_of(&b.name);
+            let show = match b.kind {
+                numapilot::boxes::Kind::Web => {
+                    let clip = (b.template == "code-server")
+                        .then_some(secret)
+                        .flatten()
+                        .map(|s| {
+                            (
+                                s,
+                                crate::i18n::tr("Password copied (paste it on the login screen)")
+                                    .into(),
+                            )
+                        });
+                    Show::Web(
+                        b.url.clone(),
+                        numapilot::boxes::port_of(&b.url).unwrap_or(0),
+                        clip,
+                    )
+                }
+                numapilot::boxes::Kind::Service => Show::TerminalCmd(engine_cmd(&[
+                    "exec", "-it", &b.name, "psql", "-U", "postgres",
+                ])),
+                numapilot::boxes::Kind::Box => {
+                    Show::TerminalCmd(vec!["distrobox".into(), "enter".into(), b.name.clone()])
+                }
+            };
+            (Backend::Custom(b), show)
         }
         _ => {
             let slug = id.strip_prefix("app-")?;
@@ -442,7 +491,17 @@ fn terminal_blocking(container: &str) -> bool {
     let Some(eng) = numapilot::containers::engine() else {
         return false;
     };
-    let inner = [eng.as_str(), "exec", "-it", container, "bash"];
+    terminal_run(&[
+        eng,
+        "exec".into(),
+        "-it".into(),
+        container.into(),
+        "bash".into(),
+    ])
+}
+
+/// Runs argv in a terminal window and waits for the window to close.
+fn terminal_run(inner: &[String]) -> bool {
     let has = |b: &str| numapilot::containers::which(b);
     let mut c = if has("konsole") {
         let mut c = Command::new("konsole");
@@ -556,6 +615,13 @@ fn show(id: &str, s: &Show) {
             }
             while numapilot::datasci::spyder_running() {
                 std::thread::sleep(Duration::from_secs(5));
+            }
+        }
+        Show::TerminalCmd(argv) => {
+            if !terminal_run(argv) {
+                notify(&crate::i18n::tr(
+                    "no terminal found (konsole, gnome-terminal, kitty, alacritty, xterm)",
+                ));
             }
         }
         Show::Terminal(name) => {

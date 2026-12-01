@@ -49,6 +49,8 @@ pub struct Found {
     pub nod: bool,
     /// Names of the saved CPU AI models (AI server tab).
     pub ai_apps: Vec<String>,
+    /// Containers made by the "New container" wizard.
+    pub boxes: Vec<crate::boxes::App>,
 }
 
 /// File-name-safe id for a saved AI model.
@@ -195,6 +197,30 @@ pub fn tools(f: &Found) -> Vec<Tool> {
             "internet-chat",
         ));
     }
+    for b in &f.boxes {
+        let t = crate::boxes::template(&b.template);
+        let short = t.map(|t| t.short).unwrap_or("Terminal");
+        let short_pt = t.map(|t| t.short_pt).unwrap_or("Terminal");
+        let (comment, comment_pt, icon) = match b.kind {
+            crate::boxes::Kind::Web => (
+                "Container made in numapilot; turns on, opens and turns off by itself",
+                "Container criado no numapilot; liga, abre e desliga sozinho",
+                "applications-internet",
+            ),
+            _ => (
+                "Terminal of a container made in numapilot",
+                "Terminal de um container criado no numapilot",
+                "utilities-terminal",
+            ),
+        };
+        v.push(tool(
+            &format!("box-{}", b.name),
+            &format!("c:{}", b.name),
+            (short, short_pt),
+            (comment, comment_pt),
+            icon,
+        ));
+    }
     for name in &f.ai_apps {
         v.push(Tool {
             id: format!("app-{}", slug(name)),
@@ -223,7 +249,7 @@ pub fn default_name(key: &str) -> String {
         "llm" => st.get("LLM_NAME"),
         "datasci" => crate::datasci::NAME.into(),
         "automation" => crate::automation::N8N_NAME.into(),
-        k => k.into(),
+        k => k.strip_prefix("c:").unwrap_or(k).into(),
     }
 }
 
@@ -455,6 +481,24 @@ pub fn create(tools: &[Tool], gui: &str) -> Result<Vec<PathBuf>, String> {
     Ok(wanted)
 }
 
+/// numapilot-gui next to the running binary, else the one in PATH.
+pub fn gui_bin() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("numapilot-gui")))
+        .filter(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "numapilot-gui".into())
+}
+
+/// Rewrites the shortcuts if they were created before (a container came or went).
+pub fn refresh_if_present() -> bool {
+    if existing().is_empty() {
+        return false;
+    }
+    create(&tools(&detect()), &gui_bin()).is_ok()
+}
+
 /// Removes every shortcut, the submenu and its folder entry.
 pub fn remove() -> usize {
     let list = existing();
@@ -494,6 +538,7 @@ pub fn detect() -> Found {
         ),
         n8n: created(auto.n8n),
         nod: created(auto.nod),
+        boxes: crate::boxes::apps_from(&containers),
         ai_apps: crate::aiapps::load_apps()
             .into_iter()
             .map(|a| a.name)

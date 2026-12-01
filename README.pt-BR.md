@@ -336,6 +336,15 @@ link PCIe e Resizable BAR.
   Cada atalho mostra o apelido do container entre parênteses: "Apelidos dos containers" (ou `numapilot
   shortcuts name datasci MBA`) troca e renomeia os atalhos já criados; o container continua com o
   nome dele. "atualizar" acrescenta ferramentas novas e tira as que sumiram.
+- **Novo container** (aba Laboratório, "Meus containers" → "Novo container…", ou `numapilot box`):
+  um assistente com um guia curto que cria um container a partir de um modelo pronto: JupyterLab
+  (Python, R ou PyTorch na CPU), VS Code no navegador, Open WebUI (chat para o servidor de IA),
+  PostgreSQL e caixas Ubuntu ou Fedora (distrobox). Escolha o modelo, um apelido (aparece entre
+  parênteses no menu e pode mudar depois), o nome real e a pasta do PC; o comando aparece antes de
+  rodar. As páginas só escutam em 127.0.0.1, as senhas são geradas e guardadas em
+  `~/.config/numapilot/box-secrets.env` ("copiar senha"), e o container novo ganha um atalho próprio
+  no menu (liga, abre, desliga). CLI: `numapilot box templates|list|new --template T [NOME]
+  [--nick APELIDO] [--dir PASTA]|remove NOME [--data]`.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do
