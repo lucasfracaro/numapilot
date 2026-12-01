@@ -333,7 +333,7 @@ link PCIe e Resizable BAR.
   modelos de CPU. O atalho liga o container se estiver desligado, abre a ferramenta numa janela
   própria (navegador da família Chromium com `--app`, ou Firefox com perfil separado) e desliga o
   container quando a janela fecha, só se foi o atalho que ligou e nenhum outro atalho ainda usa.
-  Cada atalho mostra o nome do container entre parênteses: "Nomes dos containers" (ou `numapilot
+  Cada atalho mostra o apelido do container entre parênteses: "Apelidos dos containers" (ou `numapilot
   shortcuts name datasci MBA`) troca e renomeia os atalhos já criados; o container continua com o
   nome dele. "atualizar" acrescenta ferramentas novas e tira as que sumiram.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço

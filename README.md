@@ -343,8 +343,8 @@ and Resizable BAR.
   models. A shortcut turns its container on when it is off, opens the tool in its own window (a
   Chromium-family browser with `--app`, or Firefox with a separate profile) and turns the container
   off again when the window closes, only if the shortcut turned it on and no other shortcut still
-  uses it. Each shortcut shows its container's name between parentheses: "Container names" (or
-  `numapilot shortcuts name datasci MBA`) changes it and renames the shortcuts already made; the
+  uses it. Each shortcut shows its container's nickname between parentheses: "Container nicknames" (or
+  `numapilot shortcuts name datasci MBA`) (default: the real name) changes it and renames the shortcuts already made; the
   container itself keeps its name. "update" adds new tools and removes the ones that are gone.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its

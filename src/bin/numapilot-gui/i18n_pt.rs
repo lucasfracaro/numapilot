@@ -2549,21 +2549,21 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("update", "atualizar"),
     (
-        "Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container names",
-        "Cria os atalhos das ferramentas novas, tira os das que sumiram e aplica os nomes dos containers",
+        "Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container nicknames",
+        "Cria os atalhos das ferramentas novas, tira os das que sumiram e aplica os apelidos dos containers",
     ),
     (
         "Updating the menu shortcuts",
         "Atualizando os atalhos do menu",
     ),
     (
-        "Container names (shown in the shortcuts)",
-        "Nomes dos containers (aparecem nos atalhos)",
+        "Container nicknames (shown in the shortcuts)",
+        "Apelidos dos containers (aparecem nos atalhos)",
     ),
     ("save", "salvar"),
     (
-        "Only the name in the menu changes: the container itself keeps its name. Empty = the container's real name.",
-        "Só muda o nome no menu: o container continua com o nome dele. Vazio = o nome real do container.",
+        "The nickname only changes the menu: the container itself keeps its name. Empty = the container's real name.",
+        "O apelido só muda o menu: o container continua com o nome dele. Vazio = o nome real do container.",
     ),
     ("Data science", "Ciência de dados"),
 ];

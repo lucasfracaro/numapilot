@@ -464,7 +464,7 @@ pub fn shortcuts_row(app: &mut App, ui: &mut egui::Ui) {
         let n = numapilot::launchers::existing().len();
         if n > 0 {
             if crate::theme::small(ui, crate::i18n::tr("update"))
-                .on_hover_text(crate::i18n::tr("Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container names"))
+                .on_hover_text(crate::i18n::tr("Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container nicknames"))
                 .clicked()
             {
                 app.start_job(crate::i18n::tr("Updating the menu shortcuts"), cli("create"));
@@ -502,7 +502,7 @@ fn container_names(app: &mut App, ui: &mut egui::Ui) {
             _ => false,
         })
     };
-    egui::CollapsingHeader::new(crate::i18n::tr("Container names (shown in the shortcuts)"))
+    egui::CollapsingHeader::new(crate::i18n::tr("Container nicknames (shown in the shortcuts)"))
         .id_salt("container-names")
         .show(ui, |ui| {
             for (key, what) in BACKENDS.iter().filter(|(k, _)| exists(k)) {
@@ -524,8 +524,8 @@ fn container_names(app: &mut App, ui: &mut egui::Ui) {
                         match launchers::set_name(key, &text) {
                             Ok(n) => app.toast(
                                 crate::tf!(
-                                    "Name saved; {} shortcuts renamed",
-                                    "Nome salvo; {} atalhos renomeados",
+                                    "Nickname saved; {} shortcuts renamed",
+                                    "Apelido salvo; {} atalhos renomeados",
                                     n
                                 ),
                                 true,
@@ -538,7 +538,7 @@ fn container_names(app: &mut App, ui: &mut egui::Ui) {
                 ui.data_mut(|d| d.insert_temp(id, text));
             }
             ui.label(
-                RichText::new(crate::i18n::tr("Only the name in the menu changes: the container itself keeps its name. Empty = the container's real name."))
+                RichText::new(crate::i18n::tr("The nickname only changes the menu: the container itself keeps its name. Empty = the container's real name."))
                     .small()
                     .weak(),
             );

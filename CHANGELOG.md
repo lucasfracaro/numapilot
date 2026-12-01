@@ -9,7 +9,7 @@
   the tool in its own window (Chromium `--app` or Firefox with its own profile; else the default
   browser and 10 min without connections), waits for it to close and turns the container off again
   if a shortcut turned it on and no other shortcut uses it. Names show the container between
-  parentheses; names given in "Container names" (`~/.config/numapilot/container-names.env`) rename
+  parentheses; nicknames given in "Container nicknames" (`~/.config/numapilot/container-names.env`) rename
   the shortcuts already made (the containers themselves keep their names).
 - Data science: **Spyder in the container**, next to JupyterLab (`numapilot datasci spyder`, Spyder
   button). Installed with the Qt libraries when the container is created (or on first use); opens on
