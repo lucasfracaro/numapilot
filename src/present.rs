@@ -512,6 +512,13 @@ pub fn session_losses(pr: &Present) -> Vec<String> {
     v
 }
 
+/// The block needs numapilot's own gamescope (an upscaler, or a generator on the output card).
+/// When it does not (e.g. lsfg-vk on the game's card, no upscaling), `run` opens no gamescope
+/// unless the profile's gamescope block is on: unticking "Open inside gamescope" must hold.
+pub fn needs_gamescope(pr: &Present) -> bool {
+    !session_losses(pr).is_empty()
+}
+
 /// The launch inside a gamescope session (Steam game mode) without numapilot's own gamescope:
 /// only the parts that run inside the game (lsfg-vk, MAKO and afmf-linux generation, MangoHud
 /// measurement), with a warning naming what is left out.
@@ -886,6 +893,22 @@ mod tests {
             rocr_id: None,
             role: GpuRole::Compute,
         }
+    }
+
+    #[test]
+    fn only_blocks_outside_the_game_need_gamescope() {
+        let mut pr = Present {
+            upscaler: "none".into(),
+            multiplier: 2,
+            engine: "lsfg".into(),
+            ..Present::default()
+        };
+        assert!(!needs_gamescope(&pr));
+        pr.engine = "lsfg-out".into();
+        assert!(needs_gamescope(&pr));
+        pr.engine = "lsfg".into();
+        pr.upscaler = "fsr1".into();
+        assert!(needs_gamescope(&pr));
     }
 
     #[test]

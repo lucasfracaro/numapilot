@@ -2881,9 +2881,16 @@ fn cmd_run(
         .get(&pkey)
         .and_then(|p| p.gamescope.clone())
         .or_else(|| {
-            // --out-gpu or a presentation block opens gamescope even without one in the profile
-            (out_gpu.is_some() || profiles.get(&pkey).is_some_and(|p| p.present.is_some()))
-                .then(numapilot::profiles::Gamescope::default)
+            // --out-gpu, or a presentation block that needs it (an upscaler or generation on the
+            // output card), opens gamescope even without one in the profile. A block that runs
+            // only inside the game (lsfg-vk/MAKO/afmf on the game's card) does not: unticking
+            // "Open inside gamescope" must hold (it used to come back fullscreen).
+            (out_gpu.is_some()
+                || profiles
+                    .get(&pkey)
+                    .and_then(|p| p.present.as_ref())
+                    .is_some_and(numapilot::present::needs_gamescope))
+            .then(numapilot::profiles::Gamescope::default)
         })
         .filter(|_| basename(&command[0]) != "gamescope");
     // Steam game mode (CachyOS Handheld, SteamOS): the game already runs inside the session's
@@ -2930,10 +2937,11 @@ fn cmd_run(
     // top of the gamescope above (and its output card).
     let mut present_run: Option<(numapilot::profiles::Present, numapilot::present::Plan)> = None;
     if gamescope.is_none()
-        && in_session
         && let Some(pr) = profiles.get(&pkey).and_then(|p| p.present.clone())
+        && (in_session || !numapilot::present::needs_gamescope(&pr))
     {
-        // Steam game mode without numapilot's gamescope: only what runs inside the game
+        // Steam game mode, or a block that runs only inside the game, without numapilot's
+        // gamescope: only what runs inside the game
         let lsfg = (pr.multiplier > 1 && pr.engine == "lsfg").then(numapilot::lsfg::status);
         let mut plan = numapilot::present::plan_in_session(
             &pr,
@@ -2951,7 +2959,7 @@ fn cmd_run(
                         numapilot::present::mangohud_env(&pkey)
                             .into_iter()
                             .map(|(k, v)| {
-                                let v = if k == "MANGOHUD_CONFIG" {
+                                let v = if k == "MANGOHUD_CONFIG" && in_session {
                                     format!("{v},no_display")
                                 } else {
                                     v
