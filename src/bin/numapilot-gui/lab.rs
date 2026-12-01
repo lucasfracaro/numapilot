@@ -237,6 +237,13 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                     let _ = open_url(&datasci::url());
                 }
                 if ui
+                    .button("Spyder")
+                    .on_hover_text(crate::i18n::tr("Spyder from the container, side by side with JupyterLab, in the same folder and with the same libraries (installed the first time)"))
+                    .clicked()
+                {
+                    app.start_job(crate::i18n::tr("Opening Spyder"), cli("spyder"));
+                }
+                if ui
                     .button(crate::i18n::tr("Copy server address"))
                     .on_hover_text(crate::i18n::tr("For VS Code (Select Kernel → Existing Jupyter Server) or PyCharm"))
                     .clicked()
@@ -250,12 +257,20 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                     app.toast(e, false);
                 }
             });
+            let mut auto = datasci::spyder_with_container();
+            if ui
+                .checkbox(&mut auto, crate::i18n::tr("install Spyder when creating"))
+                .changed()
+                && let Err(e) = datasci::set_spyder_with_container(auto)
+            {
+                app.toast(e, false);
+            }
         });
         // ---- Spyder on the PC (environment ds) ----
         ui.add_space(4.0);
         let spyder = env.as_ref().is_some_and(|e| e.spyder);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(crate::i18n::tr("Spyder on the PC:")).strong());
+            ui.label(RichText::new(crate::i18n::tr("Spyder on the PC (without the container):")).strong());
             let (t, c) = match &env {
                 Some(e) if e.spyder => (crate::i18n::tr("ready"), crate::theme::ok()),
                 Some(_) => (crate::i18n::tr("not prepared"), Color32::GRAY),
@@ -268,19 +283,11 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                 .clicked()
                 && datasci::set_dir(&folder).is_ok()
             {
-                app.start_job(crate::i18n::tr("Preparing Spyder"), cli("spyder"));
+                app.start_job(crate::i18n::tr("Preparing Spyder"), cli("pc-spyder"));
                 datasci_refresh();
             }
             if ui.add_enabled(spyder, egui::Button::new(crate::i18n::tr("Open Spyder"))).clicked()
                 && let Err(e) = numapilot::dsenv::open()
-            {
-                app.toast(e, false);
-            }
-            let mut auto = datasci::spyder_with_container();
-            if ui
-                .checkbox(&mut auto, crate::i18n::tr("prepare with a new container"))
-                .changed()
-                && let Err(e) = datasci::set_spyder_with_container(auto)
             {
                 app.toast(e, false);
             }
@@ -440,6 +447,104 @@ fn auto_refresh() {
     }
 }
 
+// ---------- menu shortcuts ----------
+
+/// "Menu shortcuts" row (Lab and AI server tabs): one shortcut per tool of this PC.
+pub fn shortcuts_row(app: &mut App, ui: &mut egui::Ui) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(crate::i18n::tr("Menu shortcuts:")).strong());
+        let cli = |a: &str| vec![sibling("numapilot"), "shortcuts".into(), a.into()];
+        if ui
+            .button(crate::i18n::tr("Create shortcuts in the menu"))
+            .on_hover_text(crate::i18n::tr("A \"numapilot AI\" submenu in the application menu with one shortcut per tool created on this PC (AI chat, JupyterLab, VS Code, terminals, n8n, Nod, CPU models, Spyder). A shortcut turns its container on, opens the tool in its own window and turns the container off when you close it (only if the shortcut turned it on). Click again after creating a new tool."))
+            .clicked()
+        {
+            app.start_job(crate::i18n::tr("Creating the menu shortcuts"), cli("create"));
+        }
+        let n = numapilot::launchers::existing().len();
+        if n > 0 {
+            if crate::theme::small(ui, crate::i18n::tr("update"))
+                .on_hover_text(crate::i18n::tr("Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container nicknames"))
+                .clicked()
+            {
+                app.start_job(crate::i18n::tr("Updating the menu shortcuts"), cli("create"));
+            }
+            ui.label(
+                RichText::new(crate::tf!("{} in the menu", "{} no menu", n))
+                    .weak()
+                    .small(),
+            );
+            if crate::theme::small(ui, crate::i18n::tr("remove")).clicked() {
+                app.start_job(crate::i18n::tr("Removing the menu shortcuts"), cli("remove"));
+            }
+        }
+    });
+    container_names(app, ui);
+    ui.add_space(6.0);
+}
+
+/// Name of each container, shown between parentheses in its shortcuts ("JupyterLab (MBA)").
+fn container_names(app: &mut App, ui: &mut egui::Ui) {
+    use numapilot::launchers::{self, BACKENDS};
+    let present: Option<Vec<Container>> = app
+        .bg
+        .lock()
+        .ok()
+        .and_then(|b| b.containers.clone())
+        .and_then(Result::ok);
+    let exists = |key: &str| {
+        let Some(list) = &present else { return true };
+        list.iter().any(|c| match key {
+            "lab" => c.kind == Kind::Lab,
+            "llm" => c.kind == Kind::Llm,
+            "datasci" => c.name == numapilot::datasci::NAME,
+            "automation" => c.name == numapilot::automation::N8N_NAME,
+            _ => false,
+        })
+    };
+    egui::CollapsingHeader::new(crate::i18n::tr("Container nicknames (shown in the shortcuts)"))
+        .id_salt("container-names")
+        .show(ui, |ui| {
+            for (key, what) in BACKENDS.iter().filter(|(k, _)| exists(k)) {
+                let id = egui::Id::unique(("container-name", *key));
+                let mut text: String = ui.data_mut(|d| {
+                    d.get_temp_mut_or_insert_with(id, || launchers::container_name(key))
+                        .clone()
+                });
+                ui.horizontal(|ui| {
+                    ui.label(crate::i18n::tr(what));
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut text)
+                            .desired_width(200.0)
+                            .hint_text(launchers::default_name(key)),
+                    );
+                    let save = (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+                        || crate::theme::small(ui, crate::i18n::tr("save")).clicked();
+                    if save && text.trim() != launchers::container_name(key) {
+                        match launchers::set_name(key, &text) {
+                            Ok(n) => app.toast(
+                                crate::tf!(
+                                    "Nickname saved; {} shortcuts renamed",
+                                    "Apelido salvo; {} atalhos renomeados",
+                                    n
+                                ),
+                                true,
+                            ),
+                            Err(e) => app.toast(e, false),
+                        }
+                        text = launchers::container_name(key);
+                    }
+                });
+                ui.data_mut(|d| d.insert_temp(id, text));
+            }
+            ui.label(
+                RichText::new(crate::i18n::tr("The nickname only changes the menu: the container itself keeps its name. Empty = the container's real name."))
+                    .small()
+                    .weak(),
+            );
+        });
+}
+
 // ---------- interface ----------
 
 fn status_badge(ui: &mut egui::Ui, running: bool) {
@@ -479,6 +584,7 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
     let lab_running = lab.as_ref().is_some_and(|c| c.running);
 
     egui::ScrollArea::vertical().show(ui, |ui| {
+        shortcuts_row(app, ui);
         // ---- lab ----
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.set_width(ui.available_width());

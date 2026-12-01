@@ -20,7 +20,8 @@ pub const HOME_VOLUME: &str = "numapilot-datasci-home";
 pub const IMAGE: &str = "quay.io/jupyter/datascience-notebook:latest";
 pub const PORT: u16 = 8890;
 /// Label with the host folder the container was created with (a new folder recreates it).
-const DIR_LABEL: &str = "numapilot.datasci.dir";
+/// (Renamed when the container needs new options, so older containers are recreated once.)
+const DIR_LABEL: &str = "numapilot.datasci.folder";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -161,6 +162,9 @@ pub fn run_args(engine: &str, dir: &Path, token: &str, uid: u32, gid: u32) -> Ve
         "CONDA_ENVS_DIRS=/home/jovyan/.conda/envs",
         "-e",
         "JUPYTER_PORT=8888",
+        // Screen for Spyder (X11, also Xwayland on Wayland desktops).
+        "-v",
+        "/tmp/.X11-unix:/tmp/.X11-unix:ro",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -265,7 +269,12 @@ pub fn up(log: &mut dyn FnMut(&str)) -> Result<(), String> {
     let dir = dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let (state, made_with) = inspect(&engine);
-    if state != State::Missing && made_with.as_deref() != Some(dir.as_path()) {
+    if state != State::Missing && made_with.is_none() {
+        log(&crate::i18n::tr(
+            "Recreating the container to give Spyder access to the screen (your folder and conda environments are kept)",
+        ));
+        run(log, Command::new(&engine).args(["rm", "-f", NAME]))?;
+    } else if state != State::Missing && made_with.as_deref() != Some(dir.as_path()) {
         log(&crate::tf!(
             "The folder changed to {}: recreating the container (conda environments are kept)",
             "A pasta mudou para {}: recriando o container (os ambientes conda ficam)",
@@ -294,21 +303,171 @@ pub fn up(log: &mut dyn FnMut(&str)) -> Result<(), String> {
         dir.display()
     ));
     log(&format!("JupyterLab: {}", url()));
-    // A new container also prepares Spyder on the PC (environment `ds`) unless turned off.
+    // A new container also gets Spyder, next to JupyterLab, unless turned off.
     if spyder_with_container()
-        && !crate::dsenv::manager().is_some_and(|m| crate::dsenv::spyder_ready(&m))
-        && let Err(e) = crate::dsenv::setup(log)
+        && let Err(e) = spyder_install(&engine, log)
     {
         log(&crate::tf!(
-            "Spyder was not prepared: {}",
-            "O Spyder não foi preparado: {}",
+            "Spyder was not installed in the container: {}",
+            "O Spyder não foi instalado no container: {}",
             e
         ));
     }
     Ok(())
 }
 
-/// Prepare Spyder (environment `ds` on the PC) when the container is created (default yes).
+/// System libraries Qt (Spyder) needs on the image's Ubuntu.
+const QT_LIBS: &str = "libgl1 libegl1 libgl1-mesa-dri libglib2.0-0 libfontconfig1 libdbus-1-3 \
+libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 \
+libxcb-randr0 libxcb-render-util0 libxcb-image0 libxcb-xkb1 libnss3 libxcomposite1 libxdamage1 \
+libxrandr2 libxtst6 libxkbfile1 fonts-dejavu-core";
+
+fn has_spyder(engine: &str) -> bool {
+    quiet(Command::new(engine).args(["exec", NAME, "sh", "-c", "command -v spyder"]))
+        .is_some_and(|o| o.status.success())
+}
+
+/// Installs Spyder in the container's base environment (and the system libraries Qt needs).
+/// Lost when the container is recreated (Update, new folder): `up` and `spyder_open` put it back.
+pub fn spyder_install(engine: &str, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    if has_spyder(engine) {
+        return Ok(());
+    }
+    log(&crate::i18n::tr(
+        "Installing Spyder in the container (a few minutes, only after creating it)",
+    ));
+    let apt = format!(
+        "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends {QT_LIBS}"
+    );
+    // The libraries help Qt find a screen; without them Spyder may still open, so not fatal.
+    if let Err(e) = run(
+        log,
+        Command::new(engine).args(["exec", "-u", "root", NAME, "sh", "-c", &apt]),
+    ) {
+        log(&e);
+    }
+    run(
+        log,
+        Command::new(engine).args([
+            "exec",
+            NAME,
+            "mamba",
+            "install",
+            "-y",
+            "-q",
+            "-n",
+            "base",
+            "-c",
+            "conda-forge",
+            "spyder",
+        ]),
+    )
+}
+
+/// Xauthority entries for `display` (":0" → "0"), with the family set to "any host" so the
+/// cookie also works inside the container (it has another host name).
+pub fn wildcard_xauth(data: &[u8], display: &str) -> Vec<u8> {
+    let num = display
+        .rsplit(':')
+        .next()
+        .unwrap_or("0")
+        .split('.')
+        .next()
+        .unwrap_or("0");
+    let mut out = Vec::new();
+    let mut i = 0;
+    let field = |i: &mut usize| -> Option<Vec<u8>> {
+        let n = u16::from_be_bytes([*data.get(*i)?, *data.get(*i + 1)?]) as usize;
+        let v = data.get(*i + 2..*i + 2 + n)?.to_vec();
+        *i += 2 + n;
+        Some(v)
+    };
+    while i + 2 <= data.len() {
+        i += 2; // family
+        let (Some(addr), Some(number), Some(name), Some(cookie)) =
+            (field(&mut i), field(&mut i), field(&mut i), field(&mut i))
+        else {
+            break;
+        };
+        if number != num.as_bytes() {
+            continue;
+        }
+        out.extend_from_slice(&0xffffu16.to_be_bytes());
+        for f in [&addr, &number, &name, &cookie] {
+            out.extend_from_slice(&(f.len() as u16).to_be_bytes());
+            out.extend_from_slice(f);
+        }
+    }
+    out
+}
+
+/// Copies this session's X11 cookie into the container (path inside it), if there is one.
+fn share_xauth(engine: &str, display: &str) -> Option<&'static str> {
+    const INSIDE: &str = "/tmp/.numapilot-xauth";
+    let src = std::env::var_os("XAUTHORITY")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| crate::labcfg::home().join(".Xauthority"));
+    let data = std::fs::read(src).ok()?;
+    let cookie = wildcard_xauth(&data, display);
+    if cookie.is_empty() {
+        return None;
+    }
+    let tmp = std::env::temp_dir().join(format!("numapilot-xauth-{}", std::process::id()));
+    std::fs::write(&tmp, cookie).ok()?;
+    let ok = quiet(
+        Command::new(engine)
+            .arg("cp")
+            .arg(&tmp)
+            .arg(format!("{NAME}:{INSIDE}")),
+    )
+    .is_some_and(|o| o.status.success());
+    let _ = std::fs::remove_file(&tmp);
+    if !ok {
+        return None;
+    }
+    let _ = quiet(Command::new(engine).args(["exec", "-u", "root", NAME, "chmod", "0644", INSIDE]));
+    Some(INSIDE)
+}
+
+/// Spyder is open inside the container.
+pub fn spyder_running() -> bool {
+    let Some(engine) = crate::containers::engine() else {
+        return false;
+    };
+    quiet(Command::new(engine).args(["exec", NAME, "pgrep", "-f", "bin/spyder"]))
+        .is_some_and(|o| o.status.success())
+}
+
+/// Opens Spyder from the container on this screen, in the course folder (turns the container on
+/// and installs Spyder first when needed).
+pub fn spyder_open(log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    let engine = crate::containers::engine().ok_or(crate::i18n::tr("no podman/docker"))?;
+    up(log)?;
+    spyder_install(&engine, log)?;
+    let display = std::env::var("DISPLAY")
+        .ok()
+        .filter(|d| !d.is_empty())
+        .ok_or(crate::i18n::tr(
+            "no X11 screen (DISPLAY): Spyder needs a desktop session with X11 or Xwayland",
+        ))?;
+    let mut c = Command::new(&engine);
+    c.args(["exec", "-d", "-w", "/home/jovyan/work"])
+        .args(["-e", &format!("DISPLAY={display}")])
+        .args(["-e", "QT_QPA_PLATFORM=xcb"])
+        .args(["-e", "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu"])
+        .args(["-e", "QTWEBENGINE_DISABLE_SANDBOX=1"]);
+    if let Some(x) = share_xauth(&engine, &display) {
+        c.args(["-e", &format!("XAUTHORITY={x}")]);
+    }
+    c.args([NAME, "spyder", "--new-instance"]);
+    run(log, &mut c)?;
+    log(&crate::i18n::tr(
+        "Spyder is opening (from the data science container)",
+    ));
+    Ok(())
+}
+
+/// Install Spyder in a newly created container (default yes).
 pub fn spyder_with_container() -> bool {
     setting("SPYDER").is_none_or(|v| v.trim() != "0")
 }
@@ -359,8 +518,36 @@ mod tests {
         assert!(s.contains("-v numapilot-datasci-home:/home/jovyan"));
         assert!(s.contains("JUPYTER_TOKEN=tok"));
         assert!(s.contains("--userns keep-id:uid=1000,gid=100"));
-        assert!(s.contains("numapilot.datasci.dir=/home/lucas/mba"));
+        assert!(s.contains("numapilot.datasci.folder=/home/lucas/mba"));
+        assert!(s.contains("-v /tmp/.X11-unix:/tmp/.X11-unix:ro"));
         assert_eq!(a.last().map(String::as_str), Some(IMAGE));
+    }
+
+    #[test]
+    fn xauth_cookie_for_the_display_becomes_wildcard() {
+        let entry = |fam: u16, num: &str| {
+            let mut v = fam.to_be_bytes().to_vec();
+            for f in [
+                &b"host"[..],
+                num.as_bytes(),
+                b"MIT-MAGIC-COOKIE-1",
+                &[1, 2, 3],
+            ] {
+                v.extend_from_slice(&(f.len() as u16).to_be_bytes());
+                v.extend_from_slice(f);
+            }
+            v
+        };
+        let data = [entry(256, "0"), entry(256, "1")].concat();
+        let out = wildcard_xauth(&data, ":1");
+        assert_eq!(out, {
+            let mut e = entry(256, "1");
+            e[0] = 0xff;
+            e[1] = 0xff;
+            e
+        });
+        assert!(wildcard_xauth(&data, ":5").is_empty());
+        assert!(wildcard_xauth(&[0, 1, 0], ":0").is_empty());
     }
 
     #[test]

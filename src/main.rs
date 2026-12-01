@@ -100,9 +100,19 @@ enum Cmd {
     /// up | down | update | status | token | install-docker
     #[command(alias = "automacao")]
     Automation { action: String },
+    /// Menu shortcuts (submenu "numapilot AI") for the AI and lab tools on this PC:
+    /// create | remove | list | names | name KEY [NAME] (lab, llm, datasci, automation;
+    /// no NAME = the real container name again; renames the shortcuts already made)
+    #[command(alias = "atalhos")]
+    Shortcuts {
+        action: String,
+        key: Option<String>,
+        name: Option<String>,
+    },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
     /// up [--dir FOLDER] | down | update | status | url |
-    /// spyder (environment ds on the PC with Spyder + menu shortcut) | open-spyder | env-file
+    /// spyder (opens Spyder from the container) |
+    /// pc-spyder (environment ds on the PC with Spyder + menu shortcut) | pc-open-spyder | env-file
     #[command(alias = "ciencia-dados")]
     Datasci {
         action: String,
@@ -733,6 +743,103 @@ fn real_main() -> Result<()> {
             };
             r.map_err(|e| anyhow::anyhow!(e))
         }
+        Cmd::Shortcuts { action, key, name } => {
+            use numapilot::launchers;
+            match action.as_str() {
+                "create" | "update" => {
+                    let gui = std::env::current_exe()
+                        .ok()
+                        .and_then(|p| p.parent().map(|d| d.join("numapilot-gui")))
+                        .filter(|p| p.is_file())
+                        .map(|p| p.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "numapilot-gui".into());
+                    let tools = launchers::tools(&launchers::detect());
+                    let files = launchers::create(&tools, &gui).map_err(|e| anyhow::anyhow!(e))?;
+                    for t in &tools {
+                        println!(
+                            "  {}",
+                            if numapilot::i18n::portuguese() {
+                                &t.name_pt
+                            } else {
+                                &t.name
+                            }
+                        );
+                    }
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "{} shortcuts in the \"numapilot AI\" menu ({})",
+                            "{} atalhos no menu \"numapilot IA\" ({})",
+                            files.len(),
+                            launchers::apps_dir().display()
+                        )
+                    );
+                    if tools.is_empty() {
+                        println!(
+                            "{}",
+                            numapilot::i18n::tr(
+                                "No AI tool created on this PC yet: create the lab, the AI server or the data science container first."
+                            )
+                        );
+                    }
+                    Ok(())
+                }
+                "remove" => {
+                    let n = launchers::remove();
+                    println!(
+                        "{}",
+                        numapilot::tf!("{} shortcuts removed", "{} atalhos removidos", n)
+                    );
+                    Ok(())
+                }
+                "list" => {
+                    for p in launchers::existing() {
+                        println!("{}", p.display());
+                    }
+                    Ok(())
+                }
+                "names" => {
+                    for (k, what) in launchers::BACKENDS {
+                        println!(
+                            "{k:<11} {:<24} {}",
+                            launchers::container_name(k),
+                            numapilot::i18n::tr(what)
+                        );
+                    }
+                    Ok(())
+                }
+                "name" => {
+                    let key = key.context(numapilot::i18n::tr(
+                        "which container? lab, llm, datasci or automation",
+                    ))?;
+                    if !launchers::BACKENDS.iter().any(|(k, _)| *k == key) {
+                        anyhow::bail!(
+                            "{}",
+                            numapilot::i18n::tr("which container? lab, llm, datasci or automation")
+                        );
+                    }
+                    let n = launchers::set_name(&key, name.as_deref().unwrap_or(""))
+                        .map_err(|e| anyhow::anyhow!(e))?;
+                    println!(
+                        "{}",
+                        numapilot::tf!(
+                            "{}: \"{}\" ({} shortcuts renamed)",
+                            "{}: \"{}\" ({} atalhos renomeados)",
+                            key,
+                            launchers::container_name(&key),
+                            n
+                        )
+                    );
+                    Ok(())
+                }
+                _ => anyhow::bail!(
+                    "{}",
+                    numapilot::i18n::tr(
+                        "usage: numapilot shortcuts create | remove | list | names | name KEY [NAME]"
+                    )
+                ),
+            }
+        }
         Cmd::Datasci { action, dir } => {
             use numapilot::datasci::{self, State};
             if let Some(d) = dir {
@@ -748,8 +855,9 @@ fn real_main() -> Result<()> {
                     println!("{}", datasci::url());
                     Ok(())
                 }
-                "spyder" => numapilot::dsenv::setup(&mut log),
-                "open-spyder" => numapilot::dsenv::open(),
+                "spyder" => datasci::spyder_open(&mut log),
+                "pc-spyder" => numapilot::dsenv::setup(&mut log),
+                "pc-open-spyder" => numapilot::dsenv::open(),
                 "env-file" => {
                     print!("{}", numapilot::dsenv::ENV_YML);
                     Ok(())
@@ -783,7 +891,7 @@ fn real_main() -> Result<()> {
                     Ok(())
                 }
                 _ => Err(numapilot::i18n::tr(
-                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | open-spyder | env-file",
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
                 )
                 .to_string()),
             };

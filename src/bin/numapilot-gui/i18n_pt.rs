@@ -2504,7 +2504,6 @@ pub const PT: &[(&str, &str)] = &[
         "Course asks for an environment? In the Terminal: conda create -n mba python=3.12 pandas ipykernel, then conda activate mba and python -m ipykernel install --user --name mba (it shows up as a kernel in JupyterLab). For deep learning on the GPU use the lab above (PyTorch with ROCm).",
         "O curso pede um ambiente? No Terminal: conda create -n mba python=3.12 pandas ipykernel, depois conda activate mba e python -m ipykernel install --user --name mba (aparece como kernel no JupyterLab). Para deep learning na GPU, use o laboratório acima (PyTorch com ROCm).",
     ),
-    ("Spyder on the PC:", "Spyder no PC:"),
     ("ready", "pronto"),
     ("not prepared", "não preparado"),
     ("Update Spyder", "Atualizar Spyder"),
@@ -2515,14 +2514,56 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("Preparing Spyder", "Preparando o Spyder"),
     ("Open Spyder", "Abrir Spyder"),
-    (
-        "prepare with a new container",
-        "preparar junto com um container novo",
-    ),
     ("Copy environment file", "Copiar arquivo do ambiente"),
     (
         "environment.yml for another PC: micromamba create -n ds -f environment.yml",
         "environment.yml para outro PC: micromamba create -n ds -f environment.yml",
     ),
     ("Environment file copied", "Arquivo do ambiente copiado"),
+    ("GPU lab", "laboratório GPU"),
+    ("data science", "ciência de dados"),
+    (
+        "PyCharm did not open (is it installed in the lab?)",
+        "O PyCharm não abriu (ele está instalado no laboratório?)",
+    ),
+    ("Menu shortcuts:", "Atalhos no menu:"),
+    ("Create shortcuts in the menu", "Criar atalhos no menu"),
+    (
+        "A \"numapilot AI\" submenu in the application menu with one shortcut per tool created on this PC (AI chat, JupyterLab, VS Code, terminals, n8n, Nod, CPU models, Spyder). A shortcut turns its container on, opens the tool in its own window and turns the container off when you close it (only if the shortcut turned it on). Click again after creating a new tool.",
+        "Um submenu \"numapilot IA\" no menu de aplicativos com um atalho por ferramenta criada neste PC (chat de IA, JupyterLab, VS Code, terminais, n8n, Nod, modelos de CPU, Spyder). O atalho liga o container, abre a ferramenta numa janela própria e desliga o container quando você fecha (só se foi o atalho que ligou). Clique de novo depois de criar uma ferramenta nova.",
+    ),
+    ("Creating the menu shortcuts", "Criando os atalhos no menu"),
+    (
+        "Removing the menu shortcuts",
+        "Removendo os atalhos do menu",
+    ),
+    (
+        "Spyder from the container, side by side with JupyterLab, in the same folder and with the same libraries (installed the first time)",
+        "Spyder do container, lado a lado com o JupyterLab, na mesma pasta e com as mesmas bibliotecas (instalado na primeira vez)",
+    ),
+    ("Opening Spyder", "Abrindo o Spyder"),
+    ("install Spyder when creating", "instalar o Spyder ao criar"),
+    (
+        "Spyder on the PC (without the container):",
+        "Spyder no PC (sem o container):",
+    ),
+    ("update", "atualizar"),
+    (
+        "Creates the shortcuts of new tools, removes the ones of tools that are gone and applies the container nicknames",
+        "Cria os atalhos das ferramentas novas, tira os das que sumiram e aplica os apelidos dos containers",
+    ),
+    (
+        "Updating the menu shortcuts",
+        "Atualizando os atalhos do menu",
+    ),
+    (
+        "Container nicknames (shown in the shortcuts)",
+        "Apelidos dos containers (aparecem nos atalhos)",
+    ),
+    ("save", "salvar"),
+    (
+        "The nickname only changes the menu: the container itself keeps its name. Empty = the container's real name.",
+        "O apelido só muda o menu: o container continua com o nome dele. Vazio = o nome real do container.",
+    ),
+    ("Data science", "Ciência de dados"),
 ];

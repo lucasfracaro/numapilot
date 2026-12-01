@@ -1802,8 +1802,8 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("not created yet", "ainda não criado"),
     (
-        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | open-spyder | env-file",
-        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | open-spyder | env-file",
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
     ),
     ("not prepared", "não preparado"),
     (
@@ -1818,4 +1818,34 @@ pub const PT: &[(&str, &str)] = &[
         "Spyder is not prepared yet",
         "O Spyder ainda não foi preparado",
     ),
+    (
+        "No AI tool created on this PC yet: create the lab, the AI server or the data science container first.",
+        "Nenhuma ferramenta de IA criada neste PC ainda: crie antes o laboratório, o servidor de IA ou o container de ciência de dados.",
+    ),
+    (
+        "usage: numapilot shortcuts create | remove | list | names | name KEY [NAME]",
+        "uso: numapilot shortcuts create | remove | list | names | name CHAVE [NOME]",
+    ),
+    (
+        "Recreating the container to give Spyder access to the screen (your folder and conda environments are kept)",
+        "Recriando o container para o Spyder ter acesso à tela (sua pasta e os ambientes conda ficam)",
+    ),
+    (
+        "Installing Spyder in the container (a few minutes, only after creating it)",
+        "Instalando o Spyder no container (alguns minutos, só depois de criar)",
+    ),
+    (
+        "no X11 screen (DISPLAY): Spyder needs a desktop session with X11 or Xwayland",
+        "sem tela X11 (DISPLAY): o Spyder precisa de uma sessão gráfica com X11 ou Xwayland",
+    ),
+    (
+        "Spyder is opening (from the data science container)",
+        "O Spyder está abrindo (do container de ciência de dados)",
+    ),
+    (
+        "which container? lab, llm, datasci or automation",
+        "qual container? lab, llm, datasci ou automation",
+    ),
+    ("GPU lab", "laboratório GPU"),
+    ("Data science", "Ciência de dados"),
 ];

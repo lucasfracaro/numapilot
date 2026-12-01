@@ -332,7 +332,20 @@ and Resizable BAR.
   conda (micromamba is downloaded to `~/.local/bin` when none is installed, no sudo) and a "Spyder
   (ds)" menu shortcut that opens in the course folder; by default it is also prepared when the
   container is created. "Copy environment file" / `numapilot datasci env-file` gives the same
-  environment for another PC. CLI: `numapilot datasci up [--dir FOLDER]|down|update|status|url|spyder|open-spyder|env-file`.
+  environment for another PC. CLI: `numapilot datasci up [--dir FOLDER]|down|update|status|url|spyder|pc-spyder|pc-open-spyder|env-file`.
+  **Spyder in the container**: the Spyder button (and `numapilot datasci spyder`) opens Spyder from
+  the container on your screen (X11/Xwayland), side by side with JupyterLab, same folder and
+  libraries; it is installed when the container is created (checkbox "install Spyder when
+  creating") or on first use. The "Spyder on the PC" row is the same without a container.
+- **Menu shortcuts**: "Create shortcuts in the menu" (Lab and AI server tabs, `numapilot shortcuts
+  create`) makes a "numapilot AI" submenu with one shortcut per tool created on this PC: AI chat,
+  JupyterLab, VS Code (browser and PC app), PyCharm, terminals, Spyder, n8n, Nod and the CPU
+  models. A shortcut turns its container on when it is off, opens the tool in its own window (a
+  Chromium-family browser with `--app`, or Firefox with a separate profile) and turns the container
+  off again when the window closes, only if the shortcut turned it on and no other shortcut still
+  uses it. Each shortcut shows its container's nickname between parentheses: "Container nicknames" (or
+  `numapilot shortcuts name datasci MBA`) (default: the real name) changes it and renames the shortcuts already made; the
+  container itself keeps its name. "update" adds new tools and removes the ones that are gone.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"
