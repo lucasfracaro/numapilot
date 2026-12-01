@@ -109,6 +109,25 @@ enum Cmd {
         key: Option<String>,
         name: Option<String>,
     },
+    /// New containers from ready templates (the GUI wizard does the same):
+    /// templates | list | new --template T [--name N] [--nick NICK] [--dir FOLDER] |
+    /// remove NAME [--data]
+    #[command(name = "box", alias = "container")]
+    Box {
+        action: String,
+        name: Option<String>,
+        #[arg(long)]
+        template: Option<String>,
+        /// Nickname shown in the menu shortcuts, between parentheses.
+        #[arg(long)]
+        nick: Option<String>,
+        /// Folder of the PC shared with the container.
+        #[arg(long)]
+        dir: Option<String>,
+        /// With remove: also erase the data volume.
+        #[arg(long)]
+        data: bool,
+    },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
     /// up [--dir FOLDER] | down | update | status | url |
     /// spyder (opens Spyder from the container) |
@@ -743,16 +762,60 @@ fn real_main() -> Result<()> {
             };
             r.map_err(|e| anyhow::anyhow!(e))
         }
+        Cmd::Box {
+            action,
+            name,
+            template,
+            nick,
+            dir,
+            data,
+        } => {
+            use numapilot::boxes;
+            let mut log = |l: &str| println!("{l}");
+            match action.as_str() {
+                "templates" => {
+                    for t in boxes::TEMPLATES {
+                        println!("{:<12} {}", t.id, numapilot::i18n::tr(t.name));
+                        println!("{:<12} {}", "", numapilot::i18n::tr(t.about));
+                    }
+                }
+                "list" => {
+                    for a in boxes::apps() {
+                        let nick = numapilot::launchers::container_name(&format!("c:{}", a.name));
+                        println!(
+                            "{:<20} {:<12} {:<8} {}  ({nick})",
+                            a.name,
+                            a.template,
+                            a.kind.id(),
+                            a.url
+                        );
+                    }
+                }
+                "new" => {
+                    let tid = template.context("--template T (see: numapilot box templates)")?;
+                    let t = boxes::template(&tid).with_context(|| {
+                        format!("unknown template {tid}: see numapilot box templates")
+                    })?;
+                    let nick = nick.unwrap_or_default();
+                    let name = name.unwrap_or_else(|| boxes::suggest_name(&nick, t));
+                    let home = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default());
+                    let folder = dir.map(|d| numapilot::datasci::expand(&d, &home));
+                    let plan = boxes::plan(t, &name, folder.as_deref());
+                    boxes::create(&plan, &nick, &mut log).map_err(anyhow::Error::msg)?;
+                }
+                "remove" => {
+                    let n = name.context("remove NAME")?;
+                    boxes::remove(&n, data, &mut log).map_err(anyhow::Error::msg)?;
+                }
+                other => anyhow::bail!("unknown action {other}: templates | list | new | remove"),
+            }
+            Ok(())
+        }
         Cmd::Shortcuts { action, key, name } => {
             use numapilot::launchers;
             match action.as_str() {
                 "create" | "update" => {
-                    let gui = std::env::current_exe()
-                        .ok()
-                        .and_then(|p| p.parent().map(|d| d.join("numapilot-gui")))
-                        .filter(|p| p.is_file())
-                        .map(|p| p.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| "numapilot-gui".into());
+                    let gui = launchers::gui_bin();
                     let tools = launchers::tools(&launchers::detect());
                     let files = launchers::create(&tools, &gui).map_err(|e| anyhow::anyhow!(e))?;
                     for t in &tools {

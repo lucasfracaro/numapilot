@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **New container wizard** (`src/boxes.rs`, `newbox.rs` in the GUI, `numapilot box
+  templates|list|new|remove`): "My containers" in the Lab tab lists the containers it made
+  (labels `numapilot.app*`) with Open, Turn on/off, copy password and Remove (optionally with the
+  data volume). "New container…" walks through a short guide, a template (JupyterLab Python/R/
+  PyTorch CPU, code-server, Open WebUI pointed at the AI server, PostgreSQL 17, Ubuntu/Fedora
+  distrobox), nickname, real name, folder and the exact command. Containers bind to 127.0.0.1 on
+  the next free port, keep the user's uid for the shared folder, get a generated password
+  (`~/.config/numapilot/box-secrets.env`, 0600) and a menu shortcut (`box-NAME`) that starts,
+  opens (page window, psql or `distrobox enter`) and stops them. Existing menu shortcuts are
+  refreshed after create/remove; the nickname editor lists these containers too.
 - **Menu shortcuts** for the AI and lab tools (`src/launchers.rs`, `numapilot shortcuts
   create|remove|list|names|name KEY [NAME]`, button in the Lab and AI server tabs): a "numapilot AI"
   submenu (XDG `applications-merged` menu) with one shortcut per tool created on this PC. Each runs

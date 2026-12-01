@@ -1848,4 +1848,79 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("GPU lab", "laboratório GPU"),
     ("Data science", "Ciência de dados"),
+    (
+        "invalid name: use letters, digits, '.', '_' or '-', starting with a letter or digit",
+        "nome inválido: use letras, números, '.', '_' ou '-', começando por letra ou número",
+    ),
+    (
+        "distrobox is not installed: sudo pacman -S distrobox",
+        "o distrobox não está instalado: sudo pacman -S distrobox",
+    ),
+    ("Menu shortcuts updated", "Atalhos do menu atualizados"),
+    ("JupyterLab (Python)", "JupyterLab (Python)"),
+    (
+        "Notebooks with Python, pandas, matplotlib and conda: a clean start for studies and small projects.",
+        "Notebooks com Python, pandas, matplotlib e conda: um começo limpo para estudos e projetos pequenos.",
+    ),
+    ("JupyterLab with R", "JupyterLab com R"),
+    (
+        "Notebooks in R with the tidyverse (statistics, charts), plus Python.",
+        "Notebooks em R com o tidyverse (estatística, gráficos), além de Python.",
+    ),
+    (
+        "JupyterLab with PyTorch (CPU)",
+        "JupyterLab com PyTorch (CPU)",
+    ),
+    (
+        "Machine learning notebooks with PyTorch on the processor (for the GPU, use the GPU lab).",
+        "Notebooks de aprendizado de máquina com PyTorch no processador (para a GPU, use o laboratório GPU).",
+    ),
+    ("VS Code in the browser", "VS Code no navegador"),
+    (
+        "A VS Code of its own in the browser, with the chosen folder open.",
+        "Um VS Code próprio no navegador, com a pasta escolhida aberta.",
+    ),
+    (
+        "Open WebUI (chat for the AI server)",
+        "Open WebUI (chat para o servidor de IA)",
+    ),
+    (
+        "A ChatGPT-style chat page (history, documents) for the models of the AI server (llama.cpp).",
+        "Uma página de chat no estilo do ChatGPT (histórico, documentos) para os modelos do servidor de IA (llama.cpp).",
+    ),
+    ("PostgreSQL database", "Banco de dados PostgreSQL"),
+    (
+        "A SQL database for classes and projects; the shortcut opens psql. Python connects at localhost with the password shown.",
+        "Um banco de dados SQL para aulas e projetos; o atalho abre o psql. O Python conecta em localhost com a senha mostrada.",
+    ),
+    ("Ubuntu box (distrobox)", "Caixa Ubuntu (distrobox)"),
+    (
+        "An Ubuntu that shares your home folder and screen: install programs with apt and open them from the menu.",
+        "Um Ubuntu que divide sua pasta pessoal e a tela: instale programas com apt e abra pelo menu.",
+    ),
+    ("Fedora box (distrobox)", "Caixa Fedora (distrobox)"),
+    (
+        "A Fedora that shares your home folder and screen: install programs with dnf.",
+        "Um Fedora que divide sua pasta pessoal e a tela: instale programas com dnf.",
+    ),
+    (
+        "An image is a ready-made system with programs (like an installer). A container is a copy of an image running on your PC, isolated from the rest of the system.",
+        "Uma imagem é um sistema pronto com programas (como um instalador). Um container é uma cópia da imagem rodando no seu PC, isolada do resto do sistema.",
+    ),
+    (
+        "Turning a container off does not erase it; removing it does. Your files stay safe in the shared folder (on the PC) and in its data volume.",
+        "Desligar um container não apaga nada; remover apaga. Seus arquivos ficam a salvo na pasta compartilhada (no PC) e no volume de dados dele.",
+    ),
+    (
+        "The page of a container opens only on this PC (127.0.0.1), in its own port. The shortcuts in the menu turn the container on and off for you.",
+        "A página de um container só abre neste PC (127.0.0.1), numa porta própria. Os atalhos do menu ligam e desligam o container para você.",
+    ),
+    (
+        "Programs installed inside a container disappear when it is recreated. To keep them, use a distrobox box or ask the template's own package manager (conda, pip) to install into the shared folder.",
+        "Programas instalados dentro de um container somem quando ele é recriado. Para mantê-los, use uma caixa distrobox ou peça ao gerenciador de pacotes do modelo (conda, pip) para instalar na pasta compartilhada.",
+    ),
+    (
+        "Password copied (paste it on the login screen)",
+        "Senha copiada (cole na tela de entrada)",
+    ),
 ];

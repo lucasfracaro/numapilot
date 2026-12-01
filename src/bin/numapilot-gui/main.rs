@@ -14,6 +14,7 @@ mod llm;
 mod lsfg;
 mod machine;
 mod map;
+mod newbox;
 mod prof;
 mod programs;
 mod services;

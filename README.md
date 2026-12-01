@@ -346,6 +346,15 @@ and Resizable BAR.
   uses it. Each shortcut shows its container's nickname between parentheses: "Container nicknames" (or
   `numapilot shortcuts name datasci MBA`) (default: the real name) changes it and renames the shortcuts already made; the
   container itself keeps its name. "update" adds new tools and removes the ones that are gone.
+- **New container** (Lab tab, "My containers" → "New container…", or `numapilot box`): a wizard
+  with a short guide that creates a container from a ready template: JupyterLab (Python, R or
+  PyTorch on the CPU), VS Code in the browser, Open WebUI (chat for the AI server), PostgreSQL, and
+  Ubuntu or Fedora boxes (distrobox). Pick the template, a nickname (shown between parentheses in
+  the menu, changeable later), the real name and the PC folder; the command is shown before it
+  runs. Pages listen only on 127.0.0.1, passwords are generated and kept in
+  `~/.config/numapilot/box-secrets.env` ("copy password"), and the new container gets its own menu
+  shortcut (turns on, opens, turns off). CLI: `numapilot box templates|list|new --template T [NAME]
+  [--nick NICK] [--dir FOLDER]|remove NAME [--data]`.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"
