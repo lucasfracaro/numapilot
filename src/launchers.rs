@@ -394,7 +394,7 @@ pub fn desktop_entry(t: &Tool, gui: &str, container: Option<&str>) -> String {
 
 pub fn menu_xml() -> String {
     format!(
-        "<!DOCTYPE Menu PUBLIC \"-//freedesktop//DTD Menu 1.0//EN\"\n \"http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd\">\n<!-- Written by numapilot (menu shortcuts of the AI tools) -->\n<Menu>\n  <Name>Applications</Name>\n  <Menu>\n    <Name>numapilot-ai</Name>\n    <Directory>{DIR_FILE}</Directory>\n    <Include>\n      <Category>{CATEGORY}</Category>\n      <Filename>numapilot-spyder-ds.desktop</Filename>\n    </Include>\n  </Menu>\n</Menu>\n"
+        "<!DOCTYPE Menu PUBLIC \"-//freedesktop//DTD Menu 1.0//EN\"\n \"http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd\">\n<!-- Written by numapilot (menu shortcuts of the AI tools) -->\n<Menu>\n  <Name>Applications</Name>\n  <Menu>\n    <Name>numapilot-ai</Name>\n    <Directory>{DIR_FILE}</Directory>\n    <Include>\n      <Category>{CATEGORY}</Category>\n    </Include>\n  </Menu>\n</Menu>\n"
     )
 }
 

@@ -1806,8 +1806,8 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("not created yet", "ainda não criado"),
     (
-        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
-        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | pycharm",
     ),
     ("not prepared", "não preparado"),
     (

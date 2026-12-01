@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Data science: **Spyder on the PC removed** (`src/dsenv.rs`, `datasci pc-spyder|pc-open-spyder|env-file`,
+  the "Spyder on the PC" row): Spyder now lives only in the data science container, with its own
+  menu shortcut.
 - **Container programs** (`src/ctapps.rs`): "tools…" lists the .desktop apps inside any container
   (started for the reading if it was off); each can be marked as a "numapilot AI" menu shortcut
   (`ct-CONTAINER-APP`) and/or a button in the Lab and AI server tabs

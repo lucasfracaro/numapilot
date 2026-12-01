@@ -107,7 +107,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Last status of the data science container, read in a thread (it runs podman/docker).
-type DsStatus = (datasci::Status, numapilot::dsenv::Status);
+type DsStatus = datasci::Status;
 static DATASCI: Mutex<Option<(Instant, Option<DsStatus>, bool)>> = Mutex::new(None);
 
 fn datasci_status(ctx: &egui::Context) -> Option<DsStatus> {
@@ -117,7 +117,7 @@ fn datasci_status(ctx: &egui::Context) -> Option<DsStatus> {
         *busy = true;
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let s = (datasci::status(), numapilot::dsenv::status());
+            let s = datasci::status();
             if let Ok(mut g) = DATASCI.lock() {
                 *g = Some((Instant::now(), Some(s), false));
             }
@@ -138,9 +138,7 @@ fn datasci_refresh() {
 
 fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
     use datasci::State;
-    let both = datasci_status(ui.ctx());
-    let env = both.as_ref().map(|b| b.1.clone());
-    let st = both.map(|b| b.0);
+    let st = datasci_status(ui.ctx());
     let state = st.as_ref().map(|s| s.state);
     let running = state == Some(State::Running);
     let created = matches!(state, Some(State::Running | State::Stopped));
@@ -275,40 +273,6 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                 && let Err(e) = datasci::set_spyder_with_container(auto)
             {
                 app.toast(e, false);
-            }
-        });
-        // ---- Spyder on the PC (environment ds) ----
-        ui.add_space(4.0);
-        let spyder = env.as_ref().is_some_and(|e| e.spyder);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(crate::i18n::tr("Spyder on the PC (without the container):")).strong());
-            let (t, c) = match &env {
-                Some(e) if e.spyder => (crate::i18n::tr("ready"), crate::theme::ok()),
-                Some(_) => (crate::i18n::tr("not prepared"), Color32::GRAY),
-                None => ("…", Color32::GRAY),
-            };
-            ui.label(RichText::new(t).color(c));
-            if ui
-                .button(if spyder { crate::i18n::tr("Update Spyder") } else { crate::i18n::tr("Prepare Spyder") })
-                .on_hover_text(crate::i18n::tr("Creates or updates the conda environment \"ds\" on the PC (Python, Spyder, pandas, scikit-learn, matplotlib...) with micromamba, mamba or conda, and a \"Spyder (ds)\" shortcut in the menu that opens in the folder above. No Anaconda needed."))
-                .clicked()
-                && datasci::set_dir(&folder).is_ok()
-            {
-                app.start_job(crate::i18n::tr("Preparing Spyder"), cli("pc-spyder"));
-                datasci_refresh();
-            }
-            if ui.add_enabled(spyder, egui::Button::new(crate::i18n::tr("Open Spyder"))).clicked()
-                && let Err(e) = numapilot::dsenv::open()
-            {
-                app.toast(e, false);
-            }
-            if ui
-                .button(crate::i18n::tr("Copy environment file"))
-                .on_hover_text(crate::i18n::tr("environment.yml for another PC: micromamba create -n ds -f environment.yml"))
-                .clicked()
-            {
-                ui.ctx().copy_text(numapilot::dsenv::ENV_YML.to_string());
-                app.toast(crate::i18n::tr("Environment file copied"), true);
             }
         });
         ui.label(

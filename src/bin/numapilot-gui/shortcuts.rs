@@ -1,5 +1,5 @@
 //! "Shortcuts" tab: every menu shortcut numapilot made, in one place (saved choices, the
-//! "numapilot AI" submenu, programs of containers, Spyder on the PC). They keep showing in
+//! "numapilot AI" submenu, programs of containers). They keep showing in
 //! their own tabs too.
 
 use crate::App;
@@ -96,10 +96,6 @@ fn scan() -> Vec<Entry> {
             Group::Ai
         };
         v.extend(entry(g, p, None));
-    }
-    let spyder = numapilot::desktop::user_dir().join("numapilot-spyder-ds.desktop");
-    if spyder.is_file() {
-        v.extend(entry(Group::Ai, spyder, None));
     }
     v.sort_by(|a, b| (a.group, a.name.to_lowercase()).cmp(&(b.group, b.name.to_lowercase())));
     v
