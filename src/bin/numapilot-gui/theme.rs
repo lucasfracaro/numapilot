@@ -749,6 +749,22 @@ pub fn glyph(p: &egui::Painter, r: Rect, name: &str, c: Color32) {
                 line((12.5, q), (15.0, q));
             }
         }
+        // shortcut: arrow leaving a box
+        "launch" => {
+            path(
+                &[
+                    (9.0, 2.5),
+                    (2.5, 2.5),
+                    (2.5, 13.5),
+                    (13.5, 13.5),
+                    (13.5, 7.0),
+                ],
+                false,
+            );
+            line((7.0, 9.0), (14.0, 2.0));
+            line((9.5, 2.0), (14.0, 2.0));
+            line((14.0, 2.0), (14.0, 6.5));
+        }
         "bookmark" => path(
             &[
                 (4.0, 1.5),

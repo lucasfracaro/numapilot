@@ -17,6 +17,7 @@ pub mod config;
 pub mod containers;
 pub mod corebench;
 pub mod cpuctl;
+pub mod ctapps;
 pub mod ctl;
 pub mod daemon;
 pub mod datasci;

@@ -2650,4 +2650,73 @@ pub const PT: &[(&str, &str)] = &[
         "A senha é criada junto com o container e guardada em ~/.config/numapilot/box-secrets.env.",
     ),
     ("Create (slow the 1st time)", "Criar (demora na 1ª vez)"),
+    (
+        "PyCharm Community from the container, with the same folder and libraries: installed the first time (about 1 GB download, kept in the container's home), then gets its own menu shortcut",
+        "PyCharm Community do container, com a mesma pasta e bibliotecas: instalado na primeira vez (download de cerca de 1 GB, guardado na pasta pessoal do container) e depois ganha atalho próprio no menu",
+    ),
+    ("AI and lab tools", "Ferramentas de IA e laboratório"),
+    ("Programs of containers", "Programas dos containers"),
+    (
+        "Every shortcut numapilot put in the application menu, in one place. They are still made in their own tabs: Saved choices (\"Menu shortcut\"), Lab and AI server (\"Create shortcuts in the menu\", container programs).",
+        "Todos os atalhos que o numapilot pôs no menu de aplicativos, num lugar só. Eles continuam sendo criados nas abas deles: Escolhas salvas (\"Atalho no menu\"), Laboratório e Servidor de IA (\"Criar atalhos no menu\", programas dos containers).",
+    ),
+    ("search", "buscar"),
+    ("update the AI menu", "atualizar o menu de IA"),
+    (
+        "Creates the shortcuts of new AI tools and container programs, removes the ones that are gone and applies the nicknames",
+        "Cria os atalhos das ferramentas de IA e dos programas de container novos, tira os que sumiram e aplica os apelidos",
+    ),
+    (
+        "No shortcut yet. Create them in Saved choices (\"Menu shortcut\") or in the Lab tab (\"Create shortcuts in the menu\").",
+        "Nenhum atalho ainda. Crie em Escolhas salvas (\"Atalho no menu\") ou na aba Laboratório (\"Criar atalhos no menu\").",
+    ),
+    (
+        "Removes it from the menu; \"update the AI menu\" brings it back while the tool exists",
+        "Tira do menu; \"atualizar o menu de IA\" traz de volta enquanto a ferramenta existir",
+    ),
+    ("Removes it from the menu", "Tira do menu"),
+    (
+        "A terminal inside the container, for commands (apt, pip, conda...)",
+        "Um terminal dentro do container, para comandos (apt, pip, conda...)",
+    ),
+    ("tools…", "ferramentas…"),
+    (
+        "Every program installed in this container: mark the ones you want as a menu shortcut or as a button in the AI tabs",
+        "Todos os programas instalados neste container: marque os que quiser como atalho no menu ou como botão nas abas de IA",
+    ),
+    (
+        "Programs with a menu entry inside the container. \"menu\" creates a shortcut in \"numapilot AI\" (it turns the container on, opens the program on this screen and turns it off when it closes); \"tab\" adds a button in the Lab and AI server tabs.",
+        "Programas com entrada de menu dentro do container. \"menu\" cria um atalho em \"numapilot IA\" (liga o container, abre o programa nesta tela e desliga quando ele fecha); \"aba\" põe um botão nas abas Laboratório e Servidor de IA.",
+    ),
+    ("read again", "ler de novo"),
+    ("Install PyCharm Community", "Instalar o PyCharm Community"),
+    (
+        "Downloads PyCharm from JetBrains once (about 1 GB, SHA-256 checked) and installs it in the container's home, with a menu shortcut and a tab button",
+        "Baixa o PyCharm da JetBrains uma vez (cerca de 1 GB, com SHA-256 conferido) e instala na pasta pessoal do container, com atalho no menu e botão na aba",
+    ),
+    ("Installing PyCharm", "Instalando o PyCharm"),
+    (
+        "Reading the programs (turns the container on for a moment if it is off)",
+        "Lendo os programas (liga o container por um instante se estiver desligado)",
+    ),
+    (
+        "No program with a menu entry in this container (command-line tools open in the Terminal).",
+        "Nenhum programa com entrada de menu neste container (ferramentas de linha de comando abrem no Terminal).",
+    ),
+    ("tab", "aba"),
+    (
+        "The menu shortcuts appear after \"Create shortcuts in the menu\" (top of the Lab tab).",
+        "Os atalhos do menu aparecem depois de \"Criar atalhos no menu\" (no alto da aba Laboratório).",
+    ),
+    ("Container programs:", "Programas dos containers:"),
+    (
+        "Turns the container on, opens the program on this screen and turns it off when it closes",
+        "Liga o container, abre o programa nesta tela e desliga quando ele fecha",
+    ),
+    ("Remove from the tab", "Tirar da aba"),
+    ("Shortcuts", "Atalhos"),
+    (
+        "Every shortcut numapilot made: saved choices, AI tools and container programs",
+        "Todos os atalhos que o numapilot criou: escolhas salvas, ferramentas de IA e programas dos containers",
+    ),
 ];

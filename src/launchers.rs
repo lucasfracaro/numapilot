@@ -51,6 +51,8 @@ pub struct Found {
     pub ai_apps: Vec<String>,
     /// Containers made by the "New container" wizard.
     pub boxes: Vec<crate::boxes::App>,
+    /// Apps of containers chosen in the Tools window (only the ones with `menu`).
+    pub pinned: Vec<crate::ctapps::Pinned>,
 }
 
 /// File-name-safe id for a saved AI model.
@@ -220,6 +222,19 @@ pub fn tools(f: &Found) -> Vec<Tool> {
             (comment, comment_pt),
             icon,
         ));
+    }
+    for p in f.pinned.iter().filter(|p| p.menu) {
+        v.push(Tool {
+            id: p.tool_id(),
+            name: p.app.name.clone(),
+            name_pt: p.app.name.clone(),
+            comment: "App of a container, opened on this screen (Tools window in numapilot)".into(),
+            comment_pt:
+                "Programa de um container, aberto nesta tela (janela Ferramentas no numapilot)"
+                    .into(),
+            icon: crate::ctapps::host_icon(&p.app),
+            backend: Some(crate::ctapps::name_key(&p.container)),
+        });
     }
     for name in &f.ai_apps {
         v.push(Tool {
@@ -539,6 +554,13 @@ pub fn detect() -> Found {
         n8n: created(auto.n8n),
         nod: created(auto.nod),
         boxes: crate::boxes::apps_from(&containers),
+        pinned: {
+            let names: Vec<&str> = containers.iter().map(|c| c.name.as_str()).collect();
+            crate::ctapps::pinned()
+                .into_iter()
+                .filter(|p| names.contains(&p.container.as_str()))
+                .collect()
+        },
         ai_apps: crate::aiapps::load_apps()
             .into_iter()
             .map(|a| a.name)

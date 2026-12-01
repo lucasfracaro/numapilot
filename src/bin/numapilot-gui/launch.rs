@@ -28,6 +28,8 @@ enum Backend {
     AiApp(numapilot::aiapps::AiApp),
     /// Container made by the "New container" wizard.
     Custom(numapilot::boxes::App),
+    /// Any other container (apps chosen in its Tools window, terminal).
+    Plain(String),
 }
 
 impl Backend {
@@ -39,6 +41,7 @@ impl Backend {
             Backend::Automation => "automation".into(),
             Backend::AiApp(a) => a.unit(),
             Backend::Custom(b) => format!("c-{}", b.name),
+            Backend::Plain(n) => format!("c-{n}"),
         }
     }
 
@@ -50,6 +53,7 @@ impl Backend {
             Backend::Automation => "n8n + Nod".into(),
             Backend::AiApp(a) => a.name.clone(),
             Backend::Custom(b) => numapilot::launchers::container_name(&format!("c:{}", b.name)),
+            Backend::Plain(n) => numapilot::launchers::container_name(&format!("c:{n}")),
         }
     }
 
@@ -66,6 +70,7 @@ impl Backend {
                 s.n8n == numapilot::automation::State::Running
             }
             Backend::Custom(b) => container_running(&b.name),
+            Backend::Plain(n) => container_running(n),
             Backend::AiApp(a) => numapilot::aiapps::running(std::slice::from_ref(a))
                 .first()
                 .copied()
@@ -85,6 +90,7 @@ impl Backend {
             Backend::Datasci => cli(&["datasci", "up"]),
             Backend::Automation => cli(&["automation", "up"]),
             Backend::Custom(b) => engine_cmd(&["start", &b.name]),
+            Backend::Plain(n) => engine_cmd(&["start", n]),
             Backend::AiApp(a) => {
                 let cfg = numapilot::config::Config::load().unwrap_or_default();
                 a.up_argv(&numapilot::topo::Topology::load(&cfg))
@@ -105,6 +111,7 @@ impl Backend {
             Backend::Automation => cli(&["automation", "down"]),
             Backend::AiApp(a) => a.down_argv(),
             Backend::Custom(b) => engine_cmd(&["stop", &b.name]),
+            Backend::Plain(n) => engine_cmd(&["stop", n]),
         }
     }
 
@@ -119,7 +126,29 @@ impl Backend {
             Backend::Automation => Some(numapilot::automation::N8N_PORT),
             Backend::AiApp(a) => Some(a.port),
             Backend::Custom(b) => numapilot::boxes::port_of(&b.url),
+            Backend::Plain(_) => None,
         }
+    }
+}
+
+/// The backend of a container, so its shortcuts share the on/off with the tab's ones.
+fn backend_for(container: &str) -> Backend {
+    let st = LabSettings::load();
+    if container == numapilot::datasci::NAME {
+        Backend::Datasci
+    } else if container == st.get("LAB_NAME") {
+        Backend::Lab
+    } else if container == st.get("LLM_NAME") {
+        Backend::Llm
+    } else if container == numapilot::automation::N8N_NAME {
+        Backend::Automation
+    } else if let Some(b) = numapilot::boxes::apps()
+        .into_iter()
+        .find(|b| b.name == container)
+    {
+        Backend::Custom(b)
+    } else {
+        Backend::Plain(container.to_string())
     }
 }
 
@@ -153,6 +182,12 @@ enum Show {
     Terminal(String),
     /// Terminal running a command (argv).
     TerminalCmd(Vec<String>),
+    /// App installed in a container, opened on this screen (or in a terminal).
+    App {
+        container: String,
+        exec: String,
+        terminal: bool,
+    },
     /// Spyder from the data science container.
     DatasciSpyder,
 }
@@ -222,6 +257,45 @@ fn resolve(id: &str) -> Option<(Backend, Show)> {
                     }),
                 ),
             )
+        }
+        _ if id.starts_with("ct-") => {
+            let p = numapilot::ctapps::find(id)?;
+            (
+                backend_for(&p.container),
+                Show::App {
+                    container: p.container,
+                    exec: p.app.exec,
+                    terminal: p.app.terminal,
+                },
+            )
+        }
+        _ if id.starts_with("run:") || id.starts_with("trun:") => {
+            let (kind, rest) = id.split_once(':')?;
+            let (container, exec) = rest.split_once(':')?;
+            (
+                backend_for(container),
+                Show::App {
+                    container: container.into(),
+                    exec: exec.into(),
+                    terminal: kind == "trun",
+                },
+            )
+        }
+        _ if id.starts_with("term:") => {
+            let container = &id["term:".len()..];
+            let shell = if numapilot::ctapps::is_distrobox(container) {
+                vec!["distrobox".into(), "enter".into(), container.into()]
+            } else {
+                engine_cmd(&[
+                    "exec",
+                    "-it",
+                    container,
+                    "sh",
+                    "-c",
+                    "command -v bash >/dev/null && exec bash || exec sh",
+                ])
+            };
+            (backend_for(container), Show::TerminalCmd(shell))
         }
         _ if id.starts_with("box-") => {
             let name = &id["box-".len()..];
@@ -617,6 +691,34 @@ fn show(id: &str, s: &Show) {
                 std::thread::sleep(Duration::from_secs(5));
             }
         }
+        Show::App {
+            container,
+            exec,
+            terminal,
+        } => match numapilot::ctapps::argv_for(container, exec, *terminal) {
+            Ok(argv) if *terminal => {
+                if !terminal_run(&argv) {
+                    notify(&crate::i18n::tr(
+                        "no terminal found (konsole, gnome-terminal, kitty, alacritty, xterm)",
+                    ));
+                }
+            }
+            Ok(argv) => {
+                // Blocks until the app closes (its last window).
+                let st = Command::new(&argv[0])
+                    .args(&argv[1..])
+                    .stdin(Stdio::null())
+                    .status();
+                if !st.is_ok_and(|s| s.success()) {
+                    notify(&crate::tf!(
+                        "{} closed with an error (see numapilot log)",
+                        "{} fechou com erro (veja numapilot log)",
+                        exec
+                    ));
+                }
+            }
+            Err(e) => notify(&e),
+        },
         Show::TerminalCmd(argv) => {
             if !terminal_run(argv) {
                 notify(&crate::i18n::tr(

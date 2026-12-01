@@ -111,11 +111,20 @@ enum Cmd {
     },
     /// New containers from ready templates (the GUI wizard does the same):
     /// templates | list | new [NAME] --template T [--nick NICK] [--dir FOLDER] |
-    /// remove NAME [--data]
+    /// remove NAME [--data] | tools NAME (apps installed in any container) |
+    /// pin NAME APP [--menu] [--tab] | unpin NAME APP | pinned | pycharm NAME
     #[command(name = "box", alias = "container")]
     Box {
         action: String,
         name: Option<String>,
+        /// App id (from `box tools NAME`).
+        app: Option<String>,
+        /// With pin: shortcut in the "numapilot AI" menu.
+        #[arg(long)]
+        menu: bool,
+        /// With pin: button in the Lab and AI server tabs.
+        #[arg(long)]
+        tab: bool,
         #[arg(long)]
         template: Option<String>,
         /// Nickname shown in the menu shortcuts, between parentheses.
@@ -130,7 +139,8 @@ enum Cmd {
     },
     /// Data science container (JupyterLab + conda, a light Anaconda), only started by hand:
     /// up [--dir FOLDER] | down | update | status | url |
-    /// spyder (opens Spyder from the container) |
+    /// spyder (opens Spyder from the container) | pycharm (installs PyCharm Community in it,
+    /// adds its shortcut and opens it) |
     /// pc-spyder (environment ds on the PC with Spyder + menu shortcut) | pc-open-spyder | env-file
     #[command(alias = "ciencia-dados")]
     Datasci {
@@ -765,6 +775,9 @@ fn real_main() -> Result<()> {
         Cmd::Box {
             action,
             name,
+            app,
+            menu,
+            tab,
             template,
             nick,
             dir,
@@ -807,7 +820,57 @@ fn real_main() -> Result<()> {
                     let n = name.context("remove NAME")?;
                     boxes::remove(&n, data, &mut log).map_err(anyhow::Error::msg)?;
                 }
-                other => anyhow::bail!("unknown action {other}: templates | list | new | remove"),
+                "tools" => {
+                    let n = name.context("tools NAME")?;
+                    for a in numapilot::ctapps::list(&n).map_err(anyhow::Error::msg)? {
+                        let t = if a.terminal { " [terminal]" } else { "" };
+                        println!("{:<28} {}{t}\n{:<28} {}", a.id, a.name, "", a.exec);
+                    }
+                }
+                "pin" | "unpin" => {
+                    let n = name.context("pin NAME APP")?;
+                    let id = app.context("pin NAME APP (ids: numapilot box tools NAME)")?;
+                    let a = numapilot::ctapps::list(&n)
+                        .map_err(anyhow::Error::msg)?
+                        .into_iter()
+                        .find(|a| a.id == id)
+                        .with_context(|| format!("{id} is not installed in {n}"))?;
+                    let (menu, tab) = if action == "unpin" {
+                        (false, false)
+                    } else if !menu && !tab {
+                        (true, false)
+                    } else {
+                        (menu, tab)
+                    };
+                    numapilot::ctapps::set(numapilot::ctapps::Pinned {
+                        container: n,
+                        app: a,
+                        menu,
+                        tab,
+                    })
+                    .map_err(anyhow::Error::msg)?;
+                }
+                "pinned" => {
+                    for p in numapilot::ctapps::pinned() {
+                        println!(
+                            "{:<36} {:<20} {} menu={} tab={}",
+                            p.tool_id(),
+                            p.container,
+                            p.app.name,
+                            p.menu,
+                            p.tab
+                        );
+                    }
+                }
+                "pycharm" => {
+                    let n = name.context("pycharm NAME")?;
+                    let p = numapilot::ctapps::pycharm_setup(&n, &mut log)
+                        .map_err(anyhow::Error::msg)?;
+                    println!("numapilot-gui --open {}", p.tool_id());
+                }
+                other => anyhow::bail!(
+                    "unknown action {other}: templates | list | new | remove | tools | pin | unpin | pinned | pycharm"
+                ),
             }
             Ok(())
         }
@@ -919,6 +982,23 @@ fn real_main() -> Result<()> {
                     Ok(())
                 }
                 "spyder" => datasci::spyder_open(&mut log),
+                "pycharm" => datasci::up(&mut log)
+                    .and_then(|_| numapilot::ctapps::pycharm_setup(datasci::NAME, &mut log))
+                    .and_then(|p| {
+                        use std::os::unix::process::CommandExt;
+                        let mut c = std::process::Command::new(numapilot::launchers::gui_bin());
+                        c.args(["--open", &p.tool_id()])
+                            .stdin(std::process::Stdio::null())
+                            .stdout(std::process::Stdio::null())
+                            .stderr(std::process::Stdio::null());
+                        unsafe {
+                            c.pre_exec(|| {
+                                libc::setsid();
+                                Ok(())
+                            });
+                        }
+                        c.spawn().map(|_| ()).map_err(|e| e.to_string())
+                    }),
                 "pc-spyder" => numapilot::dsenv::setup(&mut log),
                 "pc-open-spyder" => numapilot::dsenv::open(),
                 "env-file" => {
@@ -954,7 +1034,7 @@ fn real_main() -> Result<()> {
                     Ok(())
                 }
                 _ => Err(numapilot::i18n::tr(
-                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
+                    "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
                 )
                 .to_string()),
             };

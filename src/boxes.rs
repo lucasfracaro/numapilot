@@ -310,6 +310,10 @@ impl Plan {
         {
             a.extend([s("-v"), format!("{f}:{}", t.folder_at)]);
         }
+        // Screen (X11/Xwayland) for desktop apps opened from the container (Tools window).
+        if t.user != User::Root {
+            a.extend([s("-v"), s("/tmp/.X11-unix:/tmp/.X11-unix:ro")]);
+        }
         let podman = engine.ends_with("podman");
         match t.user {
             User::Jovyan => {
@@ -552,6 +556,7 @@ pub fn remove(name: &str, data: bool, log: &mut dyn FnMut(&str)) -> Result<(), S
         );
     }
     let _ = crate::launchers::set_name(&format!("c:{name}"), "");
+    crate::ctapps::forget_container(name);
     crate::launchers::refresh_if_present();
     Ok(())
 }

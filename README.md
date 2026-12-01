@@ -355,6 +355,20 @@ and Resizable BAR.
   `~/.config/numapilot/box-secrets.env` ("copy password"), and the new container gets its own menu
   shortcut (turns on, opens, turns off). CLI: `numapilot box templates|list|new --template T [NAME]
   [--nick NICK] [--dir FOLDER]|remove NAME [--data]`.
+- **Container programs and terminal**: every container in "My containers" (and the lab and data
+  science ones) has **Terminal** (turns it on, opens a shell inside, turns it off again) and
+  **tools…**, a window with every program that has a menu entry inside the container (GParted in an
+  Ubuntu box, PyCharm...). Mark **menu** for a shortcut in "numapilot AI" or **tab** for a button in
+  the Lab and AI server tabs; both open the program on this screen (X11/Xwayland, or `distrobox
+  enter`) and turn the container off when it closes. CLI: `numapilot box tools|pin|unpin|pinned`.
+- **PyCharm Community in a container**: the PyCharm button of the data science block (`numapilot
+  datasci pycharm`, or "Install PyCharm Community" in any container's tools window, `numapilot box
+  pycharm NAME`) downloads PyCharm from JetBrains once (SHA-256 checked, cached in
+  `~/.cache/numapilot/pycharm`), installs it in the container's home (kept when the container is
+  recreated) and adds its shortcut "PyCharm Community (nickname)".
+- **Shortcuts tab**: every shortcut numapilot made, in one place (saved choices, AI and lab
+  tools, my containers, container programs), with Open, remove and search. They still show in
+  their own tabs.
 - **AI server**: picks the `.gguf` model, the GPUs and the context; start/stop; chat and API address
   (OpenAI-compatible); **Optimize (tokens/s)**. **Saved models**: one button per model with its
   own cards, context, arguments and container image (another llama.cpp build); "After a reboot"
