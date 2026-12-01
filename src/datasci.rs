@@ -317,7 +317,7 @@ pub fn up(log: &mut dyn FnMut(&str)) -> Result<(), String> {
 }
 
 /// System libraries Qt (Spyder) needs on the image's Ubuntu.
-const QT_LIBS: &str = "libgl1 libegl1 libgl1-mesa-dri libglib2.0-0 libfontconfig1 libdbus-1-3 \
+pub const QT_LIBS: &str = "libgl1 libegl1 libgl1-mesa-dri libglib2.0-0 libfontconfig1 libdbus-1-3 \
 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 \
 libxcb-randr0 libxcb-render-util0 libxcb-image0 libxcb-xkb1 libnss3 libxcomposite1 libxdamage1 \
 libxrandr2 libxtst6 libxkbfile1 fonts-dejavu-core";
@@ -403,6 +403,11 @@ pub fn wildcard_xauth(data: &[u8], display: &str) -> Vec<u8> {
 
 /// Copies this session's X11 cookie into the container (path inside it), if there is one.
 fn share_xauth(engine: &str, display: &str) -> Option<&'static str> {
+    share_xauth_into(engine, NAME, display)
+}
+
+/// Same for any container.
+pub fn share_xauth_into(engine: &str, container: &str, display: &str) -> Option<&'static str> {
     const INSIDE: &str = "/tmp/.numapilot-xauth";
     let src = std::env::var_os("XAUTHORITY")
         .map(PathBuf::from)
@@ -418,14 +423,16 @@ fn share_xauth(engine: &str, display: &str) -> Option<&'static str> {
         Command::new(engine)
             .arg("cp")
             .arg(&tmp)
-            .arg(format!("{NAME}:{INSIDE}")),
+            .arg(format!("{container}:{INSIDE}")),
     )
     .is_some_and(|o| o.status.success());
     let _ = std::fs::remove_file(&tmp);
     if !ok {
         return None;
     }
-    let _ = quiet(Command::new(engine).args(["exec", "-u", "root", NAME, "chmod", "0644", INSIDE]));
+    let _ = quiet(
+        Command::new(engine).args(["exec", "-u", "root", container, "chmod", "0644", INSIDE]),
+    );
     Some(INSIDE)
 }
 

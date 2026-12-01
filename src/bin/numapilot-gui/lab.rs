@@ -257,6 +257,17 @@ fn datasci_ui(app: &mut App, ui: &mut egui::Ui) {
                     app.toast(e, false);
                 }
             });
+            if ui
+                .button("PyCharm")
+                .on_hover_text(crate::i18n::tr("PyCharm Community from the container, with the same folder and libraries: installed the first time (about 1 GB download, kept in the container's home), then gets its own menu shortcut"))
+                .clicked()
+            {
+                app.start_job(crate::i18n::tr("Opening PyCharm"), cli("pycharm"));
+                datasci_refresh();
+            }
+            if created {
+                crate::newbox::tools_button(ui, datasci::NAME);
+            }
             let mut auto = datasci::spyder_with_container();
             if ui
                 .checkbox(&mut auto, crate::i18n::tr("install Spyder when creating"))
@@ -479,6 +490,13 @@ pub fn shortcuts_row(app: &mut App, ui: &mut egui::Ui) {
             }
         }
     });
+    let present: Option<Vec<Container>> = app
+        .bg
+        .lock()
+        .ok()
+        .and_then(|b| b.containers.clone())
+        .and_then(Result::ok);
+    crate::newbox::pinned_row(app, ui, present.as_deref());
     container_names(app, ui);
     ui.add_space(6.0);
 }
@@ -608,6 +626,7 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
                 status_badge(ui, lab_running);
                 if let Some(c) = &lab {
                     ui.label(RichText::new(&c.image).weak().small());
+                    crate::newbox::tools_button(ui, &c.name);
                 } else {
                     ui.label(RichText::new(crate::i18n::tr("not created yet")).weak());
                 }

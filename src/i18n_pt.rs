@@ -1806,8 +1806,8 @@ pub const PT: &[(&str, &str)] = &[
     ),
     ("not created yet", "ainda não criado"),
     (
-        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
-        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | pc-spyder | pc-open-spyder | env-file",
+        "usage: numapilot datasci up [--dir FOLDER] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
+        "uso: numapilot datasci up [--dir PASTA] | down | update | status | url | spyder | pycharm | pc-spyder | pc-open-spyder | env-file",
     ),
     ("not prepared", "não preparado"),
     (
@@ -1926,5 +1926,34 @@ pub const PT: &[(&str, &str)] = &[
     (
         "Password copied (paste it on the login screen)",
         "Senha copiada (cole na tela de entrada)",
+    ),
+    (
+        "podman/docker did not answer",
+        "o podman/docker não respondeu",
+    ),
+    (
+        "no X11 screen (DISPLAY): the app needs a desktop session with X11 or Xwayland",
+        "sem tela X11 (DISPLAY): o programa precisa de uma sessão gráfica com X11 ou Xwayland",
+    ),
+    ("curl is not installed", "o curl não está instalado"),
+    (
+        "the PyCharm download did not match its SHA-256",
+        "o download do PyCharm não bateu com o SHA-256 dele",
+    ),
+    (
+        "PyCharm is already installed in the container",
+        "O PyCharm já está instalado no container",
+    ),
+    (
+        "Unpacking PyCharm in the container",
+        "Descompactando o PyCharm no container",
+    ),
+    (
+        "PyCharm installed in the container",
+        "PyCharm instalado no container",
+    ),
+    (
+        "PyCharm was unpacked but its menu entry was not found in the container",
+        "O PyCharm foi descompactado, mas a entrada de menu dele não apareceu no container",
     ),
 ];

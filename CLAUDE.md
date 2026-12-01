@@ -465,3 +465,12 @@ o amdgpu repete a VRAM em `drm-memory-vram` e `drm-resident-vram`, usar só uma)
 e fora da lista de protegidos (KDE, GNOME, áudio, portais, numapilot).
 
 Próximo: aba Testes na BC-250 e no CC150, depois os outros PCs.
+
+## Containers do usuário (2026-12-01)
+
+`src/boxes.rs` (assistente "Novo container", `numapilot box`, modelos com etiquetas `numapilot.app*`,
+senhas em `~/.config/numapilot/box-secrets.env`), `src/ctapps.rs` (programas .desktop dentro de
+qualquer container, escolhas em `~/.config/numapilot/container-apps.tsv`, abertos por X11 ou
+`distrobox enter`; PyCharm Community instalado na pasta pessoal do container), `launchers.rs`
+(atalhos `numapilot-ai-*`, apelidos `c:NOME`), `launch.rs` na interface (`--open ID`: `box-`, `ct-`,
+`run:`/`trun:`, `term:`), aba **Atalhos** (`shortcuts.rs`) que junta todos os atalhos.

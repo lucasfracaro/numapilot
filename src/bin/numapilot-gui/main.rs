@@ -19,6 +19,7 @@ mod prof;
 mod programs;
 mod services;
 mod settings;
+mod shortcuts;
 mod single;
 mod startup;
 mod stream;
@@ -183,6 +184,7 @@ pub(crate) enum Tab {
     Services,
     Tests,
     Anr,
+    Shortcuts,
 }
 
 #[derive(Clone, Default)]
@@ -350,6 +352,12 @@ const TABS: &[(Tab, &str, &str, &str)] = &[
         "frames",
         "ANR",
         "Neural frame generation (Apex) in Proton games",
+    ),
+    (
+        Tab::Shortcuts,
+        "launch",
+        "Shortcuts",
+        "Every shortcut numapilot made: saved choices, AI tools and container programs",
     ),
 ];
 
@@ -1169,7 +1177,13 @@ impl App {
         let groups: [(&str, &[Tab]); 4] = [
             (
                 i18n::tr("Programs"),
-                &[Tab::Programs, Tab::Profiles, Tab::Startup, Tab::Services],
+                &[
+                    Tab::Programs,
+                    Tab::Profiles,
+                    Tab::Shortcuts,
+                    Tab::Startup,
+                    Tab::Services,
+                ],
             ),
             ("Hardware", &[Tab::Map, Tab::Gpus, Tab::Machine]),
             (
@@ -2050,6 +2064,7 @@ impl App {
                 Tab::Services => services::ui(self, ui),
                 Tab::Tests => checklist::ui(self, ui),
                 Tab::Anr => anr::ui(self, ui),
+                Tab::Shortcuts => shortcuts::ui(self, ui),
             });
         let ctx = ui.ctx().clone();
         self.job_window(&ctx);

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Container programs** (`src/ctapps.rs`): "tools…" lists the .desktop apps inside any container
+  (started for the reading if it was off); each can be marked as a "numapilot AI" menu shortcut
+  (`ct-CONTAINER-APP`) and/or a button in the Lab and AI server tabs
+  (`~/.config/numapilot/container-apps.tsv`). They open on this screen through X11 (shared cookie)
+  or `distrobox enter`, sharing the container's on/off with its other shortcuts. **Terminal**
+  button per container (`--open term:NAME`). Wizard containers with a non-root user now mount
+  `/tmp/.X11-unix`. CLI `numapilot box tools|pin|unpin|pinned|pycharm`.
+- **PyCharm Community in a container** (`datasci pycharm`, `box pycharm NAME`): latest release from
+  JetBrains' release list (Community, else the unified PyCharm), SHA-256 checked, cached once,
+  unpacked to `~/.local/share/numapilot-pycharm` inside the container with its own .desktop entry,
+  plus the Java runtime's X libraries; pinned to the menu and the tabs.
+- **Shortcuts tab**: all of numapilot's menu shortcuts (saved choices, AI tools, my containers,
+  container programs, Spyder on the PC) with Open, remove and search.
 - **New container wizard** (`src/boxes.rs`, `newbox.rs` in the GUI, `numapilot box
   templates|list|new|remove`): "My containers" in the Lab tab lists the containers it made
   (labels `numapilot.app*`) with Open, Turn on/off, copy password and Remove (optionally with the

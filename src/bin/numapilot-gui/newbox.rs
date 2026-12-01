@@ -116,6 +116,13 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui, containers: &[Container]) {
                 {
                     app.toast(e.to_string(), false);
                 }
+                if crate::theme::small(ui, "Terminal")
+                    .on_hover_text(crate::i18n::tr("A terminal inside the container, for commands (apt, pip, conda...)"))
+                    .clicked()
+                {
+                    open_terminal(app, &a.name);
+                }
+                tools_button(ui, &a.name);
                 if a.kind != Kind::Box {
                     let eng = numapilot::containers::engine().unwrap_or_else(|| "podman".into());
                     let (label, verb) = if running {
@@ -153,6 +160,7 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui, containers: &[Container]) {
     });
     remove_window(app, ui.ctx());
     wizard_window(app, ui.ctx(), containers);
+    tools_window(app, ui.ctx());
 }
 
 fn remove_window(app: &mut App, ctx: &egui::Context) {
@@ -394,4 +402,251 @@ fn wizard_window(app: &mut App, ctx: &egui::Context, containers: &[Container]) {
     if !open || done {
         *g = None;
     }
+}
+
+// ---------- terminal and Tools window (any container) ----------
+
+/// Opens a terminal inside the container (turns it on first, off again when closed if it was off).
+pub fn open_terminal(app: &mut App, container: &str) {
+    if let Err(e) = spawn_detached(&[
+        sibling("numapilot-gui"),
+        "--open".into(),
+        format!("term:{container}"),
+    ]) {
+        app.toast(e.to_string(), false);
+    }
+}
+
+type AppList = Result<Vec<numapilot::ctapps::DesktopApp>, String>;
+
+struct ToolsWin {
+    container: String,
+    apps: Option<AppList>,
+    filter: String,
+}
+
+static TOOLS: Mutex<Option<ToolsWin>> = Mutex::new(None);
+
+/// Opens the "Tools" window of a container (reads its apps in a thread).
+pub fn open_tools(ctx: &egui::Context, container: &str) {
+    if let Ok(mut g) = TOOLS.lock() {
+        *g = Some(ToolsWin {
+            container: container.into(),
+            apps: None,
+            filter: String::new(),
+        });
+    }
+    load_tools(ctx, container);
+}
+
+fn load_tools(ctx: &egui::Context, container: &str) {
+    let (ctx, name) = (ctx.clone(), container.to_string());
+    std::thread::spawn(move || {
+        let r = numapilot::ctapps::list(&name);
+        if let Ok(mut g) = TOOLS.lock()
+            && let Some(w) = g.as_mut()
+            && w.container == name
+        {
+            w.apps = Some(r);
+        }
+        ctx.request_repaint();
+    });
+}
+
+/// "Tools…" button for a container.
+pub fn tools_button(ui: &mut egui::Ui, container: &str) {
+    if crate::theme::small(ui, crate::i18n::tr("tools…"))
+        .on_hover_text(crate::i18n::tr(
+            "Every program installed in this container: mark the ones you want as a menu shortcut or as a button in the AI tabs",
+        ))
+        .clicked()
+    {
+        open_tools(ui.ctx(), container);
+    }
+}
+
+pub fn tools_window(app: &mut App, ctx: &egui::Context) {
+    let Ok(mut g) = TOOLS.lock() else { return };
+    let Some(w) = g.as_mut() else { return };
+    let nick = numapilot::launchers::container_name(&numapilot::ctapps::name_key(&w.container));
+    let mut open = true;
+    let mut reload = false;
+    egui::Window::new(crate::tf!(
+        "Programs in {}",
+        "Programas em {}",
+        nick
+    ))
+    .id(egui::Id::unique("numapilot-box-tools"))
+    .open(&mut open)
+    .default_size([620.0, 520.0])
+    .collapsible(false)
+    .vscroll(true)
+    .show(ctx, |ui| {
+        ui.label(
+            RichText::new(crate::i18n::tr(
+                "Programs with a menu entry inside the container. \"menu\" creates a shortcut in \"numapilot AI\" (it turns the container on, opens the program on this screen and turns it off when it closes); \"tab\" adds a button in the Lab and AI server tabs.",
+            ))
+            .weak()
+            .small(),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut w.filter)
+                    .hint_text(crate::i18n::tr("search"))
+                    .desired_width(200.0),
+            );
+            if crate::theme::small(ui, crate::i18n::tr("read again")).clicked() {
+                reload = true;
+            }
+            if crate::theme::small(ui, "Terminal").clicked() {
+                open_terminal(app, &w.container);
+            }
+            let pycharm = w
+                .apps
+                .as_ref()
+                .and_then(|r| r.as_ref().ok())
+                .is_some_and(|l| l.iter().any(|a| a.id == "numapilot-pycharm"));
+            if !pycharm
+                && ui
+                    .button(crate::i18n::tr("Install PyCharm Community"))
+                    .on_hover_text(crate::i18n::tr(
+                        "Downloads PyCharm from JetBrains once (about 1 GB, SHA-256 checked) and installs it in the container's home, with a menu shortcut and a tab button",
+                    ))
+                    .clicked()
+            {
+                let argv = if w.container == numapilot::datasci::NAME {
+                    vec![sibling("numapilot"), "datasci".into(), "pycharm".into()]
+                } else {
+                    cli(&["pycharm", &w.container])
+                };
+                app.start_job(crate::i18n::tr("Installing PyCharm"), argv);
+            }
+        });
+        ui.separator();
+        let list = match &w.apps {
+            None => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(crate::i18n::tr(
+                        "Reading the programs (turns the container on for a moment if it is off)",
+                    ));
+                });
+                return;
+            }
+            Some(Err(e)) => {
+                ui.label(RichText::new(e).color(crate::theme::err()));
+                return;
+            }
+            Some(Ok(l)) => l.clone(),
+        };
+        if list.is_empty() {
+            ui.label(crate::i18n::tr(
+                "No program with a menu entry in this container (command-line tools open in the Terminal).",
+            ));
+        }
+        let pins = numapilot::ctapps::pinned();
+        let f = w.filter.to_lowercase();
+        egui::Grid::new("box-tools-grid")
+            .num_columns(4)
+            .striped(true)
+            .show(ui, |ui| {
+                for a in list.iter().filter(|a| {
+                    f.is_empty()
+                        || a.name.to_lowercase().contains(&f)
+                        || a.exec.to_lowercase().contains(&f)
+                }) {
+                    let cur = pins
+                        .iter()
+                        .find(|p| p.container == w.container && p.app.id == a.id);
+                    let (mut menu, mut tab) = cur.map(|p| (p.menu, p.tab)).unwrap_or_default();
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new(&a.name).strong());
+                        ui.label(RichText::new(&a.exec).weak().small());
+                    });
+                    let m = ui.checkbox(&mut menu, crate::i18n::tr("menu")).changed();
+                    let t = ui.checkbox(&mut tab, crate::i18n::tr("tab")).changed();
+                    if (m || t)
+                        && let Err(e) = numapilot::ctapps::set(numapilot::ctapps::Pinned {
+                            container: w.container.clone(),
+                            app: a.clone(),
+                            menu,
+                            tab,
+                        })
+                    {
+                        app.toast(e, false);
+                    }
+                    if crate::theme::small(ui, crate::i18n::tr("open")).clicked() {
+                        let kind = if a.terminal { "trun" } else { "run" };
+                        if let Err(e) = spawn_detached(&[
+                            sibling("numapilot-gui"),
+                            "--open".into(),
+                            format!("{kind}:{}:{}", w.container, a.exec),
+                        ]) {
+                            app.toast(e.to_string(), false);
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+        if numapilot::launchers::existing().is_empty() {
+            ui.label(
+                RichText::new(crate::i18n::tr(
+                    "The menu shortcuts appear after \"Create shortcuts in the menu\" (top of the Lab tab).",
+                ))
+                .weak()
+                .small(),
+            );
+        }
+    });
+    if reload {
+        w.apps = None;
+        let c = w.container.clone();
+        drop(g);
+        load_tools(ctx, &c);
+        return;
+    }
+    if !open {
+        *g = None;
+    }
+}
+
+/// Buttons of the container programs marked "tab" (Lab and AI server tabs).
+pub fn pinned_row(app: &mut App, ui: &mut egui::Ui, containers: Option<&[Container]>) {
+    let pins: Vec<_> = numapilot::ctapps::pinned()
+        .into_iter()
+        .filter(|p| p.tab)
+        .filter(|p| containers.is_none_or(|l| l.iter().any(|c| c.name == p.container)))
+        .collect();
+    if pins.is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(crate::i18n::tr("Container programs:")).strong());
+        for p in pins {
+            let nick = numapilot::launchers::container_name(&numapilot::ctapps::name_key(&p.container));
+            let r = ui
+                .button(format!("{} ({nick})", p.app.name))
+                .on_hover_text(crate::i18n::tr(
+                    "Turns the container on, opens the program on this screen and turns it off when it closes",
+                ));
+            if r.clicked()
+                && let Err(e) = spawn_detached(&[
+                    sibling("numapilot-gui"),
+                    "--open".into(),
+                    p.tool_id(),
+                ])
+            {
+                app.toast(e.to_string(), false);
+            }
+            r.context_menu(|ui| {
+                if ui.button(crate::i18n::tr("Remove from the tab")).clicked() {
+                    let _ = numapilot::ctapps::set(numapilot::ctapps::Pinned {
+                        tab: false,
+                        ..p.clone()
+                    });
+                    ui.close();
+                }
+            });
+        }
+    });
 }

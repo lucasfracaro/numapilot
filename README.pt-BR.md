@@ -345,6 +345,21 @@ link PCIe e Resizable BAR.
   `~/.config/numapilot/box-secrets.env` ("copiar senha"), e o container novo ganha um atalho próprio
   no menu (liga, abre, desliga). CLI: `numapilot box templates|list|new --template T [NOME]
   [--nick APELIDO] [--dir PASTA]|remove NOME [--data]`.
+- **Programas e terminal dos containers**: cada container em "Meus containers" (e os do
+  laboratório e de ciência de dados) tem **Terminal** (liga, abre um shell dentro e desliga de novo)
+  e **ferramentas…**, uma janela com todos os programas que têm entrada de menu dentro do container
+  (GParted numa caixa Ubuntu, PyCharm...). Marque **menu** para um atalho em "numapilot IA" ou
+  **aba** para um botão nas abas Laboratório e Servidor de IA; os dois abrem o programa nesta tela
+  (X11/Xwayland, ou `distrobox enter`) e desligam o container quando ele fecha. CLI: `numapilot box
+  tools|pin|unpin|pinned`.
+- **PyCharm Community no container**: o botão PyCharm do bloco de ciência de dados (`numapilot
+  datasci pycharm`, ou "Instalar o PyCharm Community" na janela de ferramentas de qualquer container,
+  `numapilot box pycharm NOME`) baixa o PyCharm da JetBrains uma vez (SHA-256 conferido, guardado em
+  `~/.cache/numapilot/pycharm`), instala na pasta pessoal do container (fica quando o container é
+  recriado) e cria o atalho "PyCharm Community (apelido)".
+- **Aba Atalhos**: todos os atalhos que o numapilot criou num lugar só (escolhas salvas,
+  ferramentas de IA e laboratório, meus containers, programas dos containers), com Abrir, remover e
+  busca. Eles continuam aparecendo nas abas deles.
 - **Servidor de IA**: escolhe o modelo `.gguf`, as GPUs e o contexto; inicia/para; chat e endereço
   da API (compatível com a da OpenAI); **Otimizar (tokens/s)**. **Modelos salvos**: um botão por
   modelo com placas, contexto, argumentos e imagem de container próprios (outra build do
