@@ -144,14 +144,31 @@ pub fn is_distrobox(container: &str) -> bool {
     inspect(&e, container, "{{index .Config.Labels \"manager\"}}").as_deref() == Some("distrobox")
 }
 
-/// Can open windows on this screen: distrobox, or the X11 socket is mounted.
+/// Mount points of the container.
+fn mounts(container: &str) -> Vec<String> {
+    let Ok(e) = engine() else { return vec![] };
+    inspect(&e, container, "{{range .Mounts}}{{.Destination}} {{end}}")
+        .map(|m| m.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+/// Can open windows on this screen: distrobox, or the X11 or Wayland socket is mounted.
 pub fn has_screen(container: &str) -> bool {
     if is_distrobox(container) {
         return true;
     }
-    let Ok(e) = engine() else { return false };
-    inspect(&e, container, "{{range .Mounts}}{{.Destination}} {{end}}")
-        .is_some_and(|m| m.split_whitespace().any(|d| d == "/tmp/.X11-unix"))
+    mounts(container)
+        .iter()
+        .any(|d| d == "/tmp/.X11-unix" || d == crate::datasci::WL_SOCKET)
+}
+
+/// Apps open as native Wayland clients: the container has this session's Wayland socket
+/// (created by numapilot on a Wayland desktop), and the session is still Wayland.
+fn has_wayland(container: &str) -> bool {
+    crate::datasci::wayland_socket().is_some()
+        && mounts(container)
+            .iter()
+            .any(|d| d == crate::datasci::WL_SOCKET)
 }
 
 /// Apps installed in the container. Turns it on for the reading when it is off (and off again).
@@ -205,12 +222,14 @@ pub fn argv_for(container: &str, exec: &str, tty: bool) -> Result<Vec<String>, S
     if tty {
         a.push(s("-it"));
     } else {
-        let display = std::env::var("DISPLAY")
-            .ok()
-            .filter(|d| !d.is_empty())
-            .ok_or(crate::i18n::tr(
+        let wayland = has_wayland(container);
+        let display = std::env::var("DISPLAY").ok().filter(|d| !d.is_empty());
+        if display.is_none() && !wayland {
+            return Err(crate::i18n::tr(
                 "no X11 screen (DISPLAY): the app needs a desktop session with X11 or Xwayland",
-            ))?;
+            )
+            .into());
+        }
         if !has_screen(container) {
             return Err(crate::tf!(
                 "{} was created without access to the screen: create it again in numapilot to open windows from it",
@@ -218,16 +237,22 @@ pub fn argv_for(container: &str, exec: &str, tty: bool) -> Result<Vec<String>, S
                 container
             ));
         }
-        a.extend([s("-e"), format!("DISPLAY={display}")]);
-        if let Some(x) = crate::datasci::share_xauth_into(&e, container, &display) {
-            a.extend([s("-e"), format!("XAUTHORITY={x}")]);
+        // X11 stays available as the fallback (and for Java apps such as PyCharm).
+        if let Some(display) = &display {
+            a.extend([s("-e"), format!("DISPLAY={display}")]);
+            if let Some(x) = crate::datasci::share_xauth_into(&e, container, display) {
+                a.extend([s("-e"), format!("XAUTHORITY={x}")]);
+            }
         }
-        for v in [
-            "QT_QPA_PLATFORM=xcb",
-            "GDK_BACKEND=x11",
+        let toolkit: &[&str] = if wayland {
+            crate::datasci::WAYLAND_ENV
+        } else {
+            &["QT_QPA_PLATFORM=xcb", "GDK_BACKEND=x11"]
+        };
+        for v in toolkit.iter().chain(&[
             "QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu",
             "QTWEBENGINE_DISABLE_SANDBOX=1",
-        ] {
+        ]) {
             a.extend([s("-e"), s(v)]);
         }
     }

@@ -8,6 +8,11 @@
   the session's Wayland socket (read-only) and conda-forge's `qt-wayland`; Spyder runs with
   `QT_QPA_PLATFORM=wayland;xcb` (X11 still the fallback). The container label changed, so an
   existing container is recreated once (folder and conda environments are kept).
+- **Container apps open through Wayland** too: containers made by the "New container" wizard get
+  the Wayland socket, and apps from "tools…" start with `QT_QPA_PLATFORM=wayland;xcb`,
+  `GDK_BACKEND=wayland,x11`, `SDL_VIDEODRIVER=wayland,x11`, `MOZ_ENABLE_WAYLAND=1` and
+  `ELECTRON_OZONE_PLATFORM_HINT=auto`. Toolkits without Wayland in the image (and Java apps such as
+  PyCharm) still use X11. Older containers keep X11 until they are created again.
 - Data science: **Spyder on the PC removed** (`src/dsenv.rs`, `datasci pc-spyder|pc-open-spyder|env-file`,
   the "Spyder on the PC" row): Spyder now lives only in the data science container, with its own
   menu shortcut.

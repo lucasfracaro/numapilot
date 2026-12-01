@@ -23,8 +23,8 @@ pub const PORT: u16 = 8890;
 /// (Renamed when the container needs new options, so older containers are recreated once.)
 const DIR_LABEL: &str = "numapilot.datasci.dir";
 /// Where this session's Wayland socket is mounted inside the container (see `run_args`).
-const WL_DIR: &str = "/tmp/numapilot-wayland";
-const WL_SOCKET: &str = "/tmp/numapilot-wayland/wayland-0";
+pub const WL_DIR: &str = "/tmp/numapilot-wayland";
+pub const WL_SOCKET: &str = "/tmp/numapilot-wayland/wayland-0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -183,7 +183,7 @@ pub fn run_args(
     // GPU) every redraw goes over the X socket and KWin's main thread stalls with it, which
     // freezes the mouse.
     if let Some(w) = wayland {
-        v.extend(["-v".into(), format!("{}:{WL_SOCKET}:ro", w.display())]);
+        v.extend(["-v".into(), wayland_mount(w)]);
     }
     if engine.ends_with("podman") {
         // Rootless Podman: the PC user becomes jovyan (1000:100) inside, so the course folder
@@ -426,7 +426,7 @@ pub fn wildcard_xauth(data: &[u8], display: &str) -> Vec<u8> {
 }
 
 /// This session's Wayland socket, if the desktop is Wayland.
-fn wayland_socket() -> Option<PathBuf> {
+pub fn wayland_socket() -> Option<PathBuf> {
     let name = std::env::var_os("WAYLAND_DISPLAY").filter(|n| !n.is_empty())?;
     let name = PathBuf::from(name);
     let path = if name.is_absolute() {
@@ -440,6 +440,23 @@ fn wayland_socket() -> Option<PathBuf> {
         .filter(|m| m.file_type().is_socket())
         .map(|_| path)
 }
+
+/// `-v` value that puts this session's Wayland socket at `WL_SOCKET` in a container.
+pub fn wayland_mount(socket: &Path) -> String {
+    format!("{}:{WL_SOCKET}:ro", socket.display())
+}
+
+/// Environment for a GUI app in a container that has `WL_SOCKET`: native Wayland first, X11
+/// (DISPLAY) when the app's toolkit has no Wayland support in that image.
+pub const WAYLAND_ENV: &[&str] = &[
+    "WAYLAND_DISPLAY=/tmp/numapilot-wayland/wayland-0",
+    "XDG_RUNTIME_DIR=/tmp/numapilot-wayland",
+    "QT_QPA_PLATFORM=wayland;xcb",
+    "GDK_BACKEND=wayland,x11",
+    "SDL_VIDEODRIVER=wayland,x11",
+    "MOZ_ENABLE_WAYLAND=1",
+    "ELECTRON_OZONE_PLATFORM_HINT=auto",
+];
 
 /// The container has the Wayland socket and Qt's Wayland plugin (installs the plugin if missing).
 fn spyder_wayland(engine: &str, log: &mut dyn FnMut(&str)) -> bool {
@@ -658,6 +675,13 @@ mod tests {
         });
         assert!(wildcard_xauth(&data, ":5").is_empty());
         assert!(wildcard_xauth(&[0, 1, 0], ":0").is_empty());
+    }
+
+    #[test]
+    fn wayland_env_points_at_the_mounted_socket() {
+        assert!(WAYLAND_ENV.contains(&format!("WAYLAND_DISPLAY={WL_SOCKET}").as_str()));
+        assert!(WAYLAND_ENV.contains(&format!("XDG_RUNTIME_DIR={WL_DIR}").as_str()));
+        assert!(WL_SOCKET.starts_with(WL_DIR));
     }
 
     #[test]

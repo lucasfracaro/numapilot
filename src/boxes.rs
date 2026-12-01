@@ -313,6 +313,10 @@ impl Plan {
         // Screen (X11/Xwayland) for desktop apps opened from the container (Tools window).
         if t.user != User::Root {
             a.extend([s("-v"), s("/tmp/.X11-unix:/tmp/.X11-unix:ro")]);
+            // Native Wayland for its apps (Xwayland stays the fallback).
+            if let Some(w) = crate::datasci::wayland_socket() {
+                a.extend([s("-v"), crate::datasci::wayland_mount(&w)]);
+            }
         }
         let podman = engine.ends_with("podman");
         match t.user {
