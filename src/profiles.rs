@@ -107,6 +107,10 @@ pub struct Present {
     pub measure: bool,
     /// Temporal pass after the layer's model: estimated motion and history (steadier picture).
     pub temporal: bool,
+    /// Inside Steam game mode (a gamescope session) numapilot normally leaves its own gamescope
+    /// out and keeps only what runs inside the game; this opens it nested anyway (SDL backend,
+    /// experimental) so the output side (upscaling layer, lsfg-out, blockmatch) applies too.
+    pub nested: bool,
 }
 
 impl Default for Present {
@@ -118,6 +122,7 @@ impl Default for Present {
             min_fps: 40,
             measure: true,
             temporal: false,
+            nested: false,
         }
     }
 }

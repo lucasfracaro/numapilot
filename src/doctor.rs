@@ -1595,6 +1595,42 @@ pub fn run(cfg: &Config) -> Vec<Check> {
             None,
         ),
     }
+    // ---- Steam game mode (gamescope session, e.g. CachyOS Handheld) ----
+    if crate::present::game_mode_installed() {
+        let lost: Vec<String> = crate::profiles::Profiles::load()
+            .map
+            .iter()
+            .filter_map(|(k, p)| {
+                let pr = p.present.as_ref().filter(|pr| !pr.nested)?;
+                let l = crate::present::session_losses(pr);
+                (!l.is_empty()).then(|| format!("{k}: {}", l.join("; ")))
+            })
+            .collect();
+        add(
+            "Steam",
+            crate::i18n::tr("game mode"),
+            if lost.is_empty() {
+                Level::Ok
+            } else {
+                Level::Info
+            },
+            if lost.is_empty() {
+                crate::i18n::tr(
+                    "profiles, launch options, FSR 4 and ANR made on the desktop also apply in game mode",
+                )
+                .into()
+            } else {
+                crate::tf!(
+                    "in game mode numapilot does not open its own gamescope; left out there: {}",
+                    "no modo Steam o numapilot não abre o gamescope dele; fica de fora lá: {}",
+                    lost.join(" | ")
+                )
+            },
+            (!lost.is_empty()).then_some(crate::i18n::tr(
+                "Profile → Presentation → \"Steam game mode: open the nested gamescope anyway\" (experimental), or use what runs inside the game (lsfg-vk, MAKO, afmf) and Steam's scaling filter",
+            )),
+        );
+    }
     v
 }
 

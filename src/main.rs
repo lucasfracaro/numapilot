@@ -2632,10 +2632,29 @@ fn cmd_run(
             (out_gpu.is_some() || profiles.get(&pkey).is_some_and(|p| p.present.is_some()))
                 .then(numapilot::profiles::Gamescope::default)
         })
-        .filter(|_| {
-            std::env::var_os("GAMESCOPE_WAYLAND_DISPLAY").is_none()
-                && basename(&command[0]) != "gamescope"
-        });
+        .filter(|_| basename(&command[0]) != "gamescope");
+    // Steam game mode (CachyOS Handheld, SteamOS): the game already runs inside the session's
+    // gamescope. numapilot's own one opens there only nested, when the presentation block asks.
+    let in_session = numapilot::present::in_gamescope_session();
+    let nested = in_session
+        && profiles
+            .get(&pkey)
+            .and_then(|p| p.present.as_ref())
+            .is_some_and(|p| p.nested);
+    let gamescope = match gamescope {
+        Some(_) if in_session && !nested => {
+            if profiles.get(&pkey).is_some_and(|p| p.present.is_none()) {
+                eprintln!(
+                    "{}",
+                    numapilot::i18n::tr(
+                        "numapilot: warning: inside Steam game mode the profile's gamescope is not opened (the game already runs in the session's)"
+                    )
+                );
+            }
+            None
+        }
+        g => g,
+    };
     // gamescope on another card than the game (e.g. the game on one MI50, upscaling and the
     // monitor on the other): gamescope's own environment points at the output card and the
     // game gets its card's variables back through `env` in front of its command.
@@ -2657,6 +2676,54 @@ fn cmd_run(
     // Presentation block: upscaling model, frame generation and the real × shown measurement on
     // top of the gamescope above (and its output card).
     let mut present_run: Option<(numapilot::profiles::Present, numapilot::present::Plan)> = None;
+    if gamescope.is_none()
+        && in_session
+        && let Some(pr) = profiles.get(&pkey).and_then(|p| p.present.clone())
+    {
+        // Steam game mode without numapilot's gamescope: only what runs inside the game
+        let lsfg = (pr.multiplier > 1 && pr.engine == "lsfg").then(numapilot::lsfg::status);
+        let mut plan = numapilot::present::plan_in_session(
+            &pr,
+            lsfg.as_ref()
+                .map(numapilot::present::Lsfg::of)
+                .unwrap_or(numapilot::present::Lsfg::Missing),
+            &numapilot::vklayers::Found::detect(),
+        );
+        if pr.measure && tuning.is_none() && which("mangohud").is_some() {
+            plan.measuring = true;
+            if !dry_run {
+                // Steam's own overlay (mangoapp) stays the one on screen: ours only logs
+                plan.game_env
+                    .extend(
+                        numapilot::present::mangohud_env(&pkey)
+                            .into_iter()
+                            .map(|(k, v)| {
+                                let v = if k == "MANGOHUD_CONFIG" {
+                                    format!("{v},no_display")
+                                } else {
+                                    v
+                                };
+                                (k, v)
+                            }),
+                    );
+            }
+        }
+        for w in &plan.warnings {
+            eprintln!(
+                "{}",
+                numapilot::tf!("numapilot: warning: {}", "numapilot: aviso: {}", w)
+            );
+        }
+        if dry_run || std::env::var_os("NUMAPILOT_VERBOSE").is_some() {
+            for (k, v) in &plan.game_env {
+                eprintln!(
+                    "{}",
+                    numapilot::tf!("game env : {k}={v}", "env jogo : {k}={v}")
+                );
+            }
+        }
+        present_run = Some((pr, plan));
+    }
     if let Some(g) = gamescope.as_ref()
         && let Some(pr) = profiles.get(&pkey).and_then(|p| p.present.clone())
         && which("gamescope").is_some()
@@ -2689,6 +2756,9 @@ fn cmd_run(
                 .map(numapilot::present::Lsfg::of)
                 .unwrap_or(numapilot::present::Lsfg::Missing),
         );
+        if nested {
+            numapilot::present::force_sdl(&mut plan);
+        }
         // lsfg-vk inside gamescope: numapilot's own config (the user's is only read)
         if plan.lsfg_out
             && !dry_run
@@ -2918,6 +2988,10 @@ fn cmd_run(
     if tuning.is_some() && which("mangohud").is_some() && basename(&argv[0]) != "mangohud" {
         argv.insert(0, "mangohud".into());
     }
+    let gamescope_used = gamescope
+        .as_ref()
+        .filter(|_| which("gamescope").is_some())
+        .cloned();
     if let Some(g) = gamescope {
         if which("gamescope").is_some() {
             let mut a = match &present_run {
@@ -2958,6 +3032,21 @@ fn cmd_run(
                 )
             );
         }
+    }
+    if gamescope_used.is_none()
+        && let Some((_, p)) = &present_run
+    {
+        // Steam game mode: the game-side parts of the presentation block, without gamescope
+        for (k, v) in &p.game_env {
+            set.retain(|(x, _)| x != k);
+            set.push((k.clone(), v.clone()));
+        }
+        if p.measuring && basename(&argv[0]) != "mangohud" {
+            argv.insert(0, "mangohud".into());
+        }
+        let mut a = p.game_wrapper.clone();
+        a.append(&mut argv);
+        argv = a;
     }
     let mut c = std::process::Command::new(&argv[0]);
     c.args(&argv[1..]);
