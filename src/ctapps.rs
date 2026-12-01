@@ -288,7 +288,7 @@ pub fn tool_id(container: &str, app: &str) -> String {
     )
 }
 
-fn pins_path() -> PathBuf {
+pub fn pins_path() -> PathBuf {
     std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| crate::labcfg::home().join(".config"))

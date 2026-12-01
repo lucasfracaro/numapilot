@@ -131,6 +131,9 @@ pub fn start(ctx: eframe::egui::Context, renders: Vec<String>) -> Shared {
     std::thread::spawn(move || {
         let mut first = true;
         let mut last_vaapi = Instant::now();
+        // menu shortcuts follow any change of what they show (nickname, chosen apps, AI
+        // models, containers...) without the "update" button
+        let mut shortcuts = numapilot::launchers::Watch::default();
         loop {
             let st = LabSettings::load();
             let list = containers::list(&st.get("LAB_NAME"), &st.get("LLM_NAME"));
@@ -143,6 +146,15 @@ pub fn start(ctx: eframe::egui::Context, renders: Vec<String>) -> Shared {
             } else {
                 None
             };
+            if let Ok(v) = &list {
+                let names: Vec<String> = v.iter().map(|c| c.name.clone()).collect();
+                if shortcuts.check(&names) {
+                    numapilot::log::info(crate::t2!(
+                        "menu shortcuts updated after a settings change",
+                        "atalhos do menu atualizados depois de uma mudança de configuração"
+                    ));
+                }
+            }
             let sun = sunshine_info();
             let auto =
                 quick(&["systemctl", "--user", "is-enabled", "gfx906-update.timer"]) == "enabled";

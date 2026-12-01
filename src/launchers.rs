@@ -475,23 +475,39 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Writes one shortcut per tool (and removes the ones of tools no longer here).
-pub fn create(tools: &[Tool], gui: &str) -> Result<Vec<PathBuf>, String> {
+/// Writes `text` unless the file already has it (true = written).
+fn write_if_changed(path: &Path, text: &str) -> Result<bool, String> {
+    if std::fs::read_to_string(path).is_ok_and(|t| t == text) {
+        return Ok(false);
+    }
+    write(path, text).map(|_| true)
+}
+
+/// Brings the shortcut files in line with `tools`: writes only what changed and removes the
+/// shortcuts of tools no longer here. Returns the wanted files and how many changed.
+fn apply(tools: &[Tool], gui: &str) -> Result<(Vec<PathBuf>, usize), String> {
     let wanted: Vec<PathBuf> = tools
         .iter()
         .map(|t| apps_dir().join(format!("{PREFIX}{}.desktop", t.id)))
         .collect();
+    let mut changed = 0;
     for old in existing() {
-        if !wanted.contains(&old) {
-            let _ = std::fs::remove_file(old);
+        if !wanted.contains(&old) && std::fs::remove_file(old).is_ok() {
+            changed += 1;
         }
     }
     for (t, p) in tools.iter().zip(&wanted) {
         let c = t.backend.as_deref().map(container_name);
-        write(p, &desktop_entry(t, gui, c.as_deref()))?;
+        changed += usize::from(write_if_changed(p, &desktop_entry(t, gui, c.as_deref()))?);
     }
-    write(&directory_path(), &directory_entry())?;
-    write(&menu_path(), &menu_xml())?;
+    changed += usize::from(write_if_changed(&directory_path(), &directory_entry())?);
+    changed += usize::from(write_if_changed(&menu_path(), &menu_xml())?);
+    Ok((wanted, changed))
+}
+
+/// Writes one shortcut per tool (and removes the ones of tools no longer here).
+pub fn create(tools: &[Tool], gui: &str) -> Result<Vec<PathBuf>, String> {
+    let (wanted, _) = apply(tools, gui)?;
     refresh_menu();
     Ok(wanted)
 }
@@ -506,12 +522,65 @@ pub fn gui_bin() -> String {
         .unwrap_or_else(|| "numapilot-gui".into())
 }
 
-/// Rewrites the shortcuts if they were created before (a container came or went).
+/// Rewrites the shortcuts if they were created before (a container came or went, a nickname,
+/// a chosen app or a saved AI model changed). Only the files that differ are written, and the
+/// menu is only read again when something changed. True = something changed.
 pub fn refresh_if_present() -> bool {
     if existing().is_empty() {
         return false;
     }
-    create(&tools(&detect()), &gui_bin()).is_ok()
+    match apply(&tools(&detect()), &gui_bin()) {
+        Ok((_, n)) if n > 0 => {
+            refresh_menu();
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Everything the shortcuts depend on, besides the tools themselves: nicknames, apps chosen in
+/// the Tools window, saved AI models, the lab settings that name or add tools, n8n's Nod, the
+/// PC's VS Code and the containers that exist (`containers`: their names). When it changes,
+/// `refresh_if_present` brings the menu up to date.
+pub fn inputs_signature(containers: &[String]) -> String {
+    let read = |p: PathBuf| std::fs::read_to_string(p).unwrap_or_default();
+    let st = crate::labcfg::LabSettings::load();
+    let mut names = containers.to_vec();
+    names.sort();
+    let vscode = ["code", "codium", "code-oss"]
+        .iter()
+        .any(|b| crate::containers::which(b));
+    format!(
+        "{}\x1f{}\x1f{}\x1f{}|{}|{}\x1f{}|{vscode}\x1f{}",
+        read(names_path()),
+        read(crate::ctapps::pins_path()),
+        read(crate::aiapps::apps_path()),
+        st.get("LAB_NAME"),
+        st.get("LLM_NAME"),
+        st.get("LAB_PYCHARM"),
+        crate::automation::nod_compose_dir().join(".env").is_file(),
+        names.join("\n"),
+    )
+}
+
+/// Watches `inputs_signature` and updates the shortcuts when it changes (call it from a
+/// background loop, never from a frame: the update runs podman/docker).
+#[derive(Default)]
+pub struct Watch {
+    last: Option<String>,
+}
+
+impl Watch {
+    /// True = the shortcuts were rewritten. The first call only takes note of the state.
+    pub fn check(&mut self, containers: &[String]) -> bool {
+        let sig = inputs_signature(containers);
+        let first = self.last.is_none();
+        if self.last.as_deref() == Some(sig.as_str()) {
+            return false;
+        }
+        self.last = Some(sig);
+        !first && refresh_if_present()
+    }
 }
 
 /// Removes every shortcut, the submenu and its folder entry.
@@ -657,6 +726,46 @@ mod tests {
         set_name("datasci", "").unwrap();
         assert!(read("datasci-terminal").contains("Name=Terminal (conda) (numapilot-datasci)\n"));
         assert_eq!(remove(), 4);
+        unsafe {
+            std::env::remove_var("XDG_DATA_HOME");
+            std::env::remove_var("XDG_CONFIG_HOME");
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn updates_only_what_changed_and_notices_setting_changes() {
+        let _g = crate::upscale::DATA_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let tmp = std::env::temp_dir().join(format!("np-launch-sync-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        // SAFETY: tests that change the environment hold the lock above.
+        unsafe {
+            std::env::set_var("XDG_DATA_HOME", tmp.join("data"));
+            std::env::set_var("XDG_CONFIG_HOME", tmp.join("cfg"));
+        }
+        let f = Found {
+            datasci: true,
+            ..Default::default()
+        };
+        let (_, n) = apply(&tools(&f), "/bin/numapilot-gui").unwrap();
+        assert_eq!(n, 5); // 3 shortcuts + submenu + its folder entry
+        let (_, n) = apply(&tools(&f), "/bin/numapilot-gui").unwrap();
+        assert_eq!(n, 0, "nothing changed, nothing written");
+        // a tool that went away: its shortcut goes, the others stay untouched
+        let (_, n) = apply(&tools(&Found::default()), "/bin/numapilot-gui").unwrap();
+        assert_eq!(n, 3);
+        // nickname, chosen apps and containers are part of what is watched
+        let c = vec!["numapilot-datasci".to_string()];
+        let a = inputs_signature(&c);
+        assert_eq!(a, inputs_signature(&c));
+        write(&names_path(), "datasci=MBA\n").unwrap();
+        let b = inputs_signature(&c);
+        assert_ne!(a, b);
+        assert_ne!(b, inputs_signature(&[]));
+        let mut w = Watch::default();
+        assert!(!w.check(&c), "the first look only takes note");
         unsafe {
             std::env::remove_var("XDG_DATA_HOME");
             std::env::remove_var("XDG_CONFIG_HOME");

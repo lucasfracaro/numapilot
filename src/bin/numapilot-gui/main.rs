@@ -1005,6 +1005,12 @@ impl App {
             let ctx = self.ctx.clone();
             std::thread::spawn(move || {
                 let exe = pid.and_then(numapilot::procfs::exe);
+                // the shortcut numapilot made for it follows the choice's name
+                if let Some(p) = &profile
+                    && let Ok(true) = numapilot::desktop::refresh_shortcut(&key, &p.label)
+                {
+                    numapilot::desktop::refresh_menu();
+                }
                 let r = numapilot::desktop::sync_launchers(&key, profile.as_ref(), exe.as_deref());
                 if !r.changed() && r.errors.is_empty() {
                     return;
