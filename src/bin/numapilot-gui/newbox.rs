@@ -546,6 +546,7 @@ pub fn tools_window(app: &mut App, ctx: &egui::Context) {
         }
         let pins = numapilot::ctapps::pinned();
         let f = w.filter.to_lowercase();
+        let col_w = (ui.available_width() - 260.0).max(200.0);
         egui::Grid::new("box-tools-grid")
             .num_columns(4)
             .striped(true)
@@ -560,6 +561,7 @@ pub fn tools_window(app: &mut App, ctx: &egui::Context) {
                         .find(|p| p.container == w.container && p.app.id == a.id);
                     let (mut menu, mut tab) = cur.map(|p| (p.menu, p.tab)).unwrap_or_default();
                     ui.vertical(|ui| {
+                        ui.set_width(col_w);
                         ui.label(RichText::new(&a.name).strong());
                         ui.label(RichText::new(&a.exec).weak().small());
                     });

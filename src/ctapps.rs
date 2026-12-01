@@ -191,6 +191,10 @@ pub fn argv_for(container: &str, exec: &str, tty: bool) -> Result<Vec<String>, S
             s("enter"),
             s(container),
             s("--"),
+            // The PC's shell (fish, zsh) may not exist in the box; pkexec (GParted...)
+            // refuses a SHELL missing from its /etc/shells.
+            s("env"),
+            s("SHELL=/bin/bash"),
             s("sh"),
             s("-c"),
             s(exec),

@@ -207,12 +207,16 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 crate::theme::title(ui, g.title());
+                // Fixed width for the name column: a Grid cell with wrapping labels would
+                // otherwise shrink to a few letters.
+                let w = (ui.available_width() - 200.0).max(220.0);
                 egui::Grid::new(("shortcuts-grid", g as u8))
                     .num_columns(3)
                     .striped(true)
                     .show(ui, |ui| {
                         for e in items {
                             ui.vertical(|ui| {
+                                ui.set_width(w);
                                 ui.label(RichText::new(&e.name).strong());
                                 if !e.comment.is_empty() {
                                     ui.label(RichText::new(&e.comment).weak().small());

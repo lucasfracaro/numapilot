@@ -543,7 +543,8 @@ pub fn remove(name: &str, data: bool, log: &mut dyn FnMut(&str)) -> Result<(), S
             "",
         )?;
     }
-    if data {
+    // distrobox boxes keep their files in the PC's home: no data volume.
+    if data && app.kind != Kind::Box {
         let _ = run(
             log,
             &[
