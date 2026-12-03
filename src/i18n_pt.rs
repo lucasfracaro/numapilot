@@ -1960,4 +1960,75 @@ pub const PT: &[(&str, &str)] = &[
         "PyCharm was unpacked but its menu entry was not found in the container",
         "O PyCharm foi descompactado, mas a entrada de menu dele não apareceu no container",
     ),
+    ("broken link", "link quebrado"),
+    (
+        "could not ask Flatpak what is installed",
+        "não consegui perguntar ao Flatpak o que está instalado",
+    ),
+    (
+        "ask Steam to uninstall the game (Steam shows its own confirmation)",
+        "pedir para a Steam desinstalar o jogo (a Steam mostra a confirmação dela)",
+    ),
+    ("== Apps", "== Apps"),
+    ("== Games", "== Jogos"),
+    ("== Tools and packages", "== Ferramentas e pacotes"),
+    (
+        " (--all also shows the tools with no menu entry)",
+        " (--all mostra também as ferramentas sem atalho no menu)",
+    ),
+    (
+        "No menu shortcut points to a removed program.",
+        "Nenhum atalho do menu aponta para um programa removido.",
+    ),
+    (
+        "To delete them: numapilot apps orphans --clean",
+        "Para apagar: numapilot apps orphans --clean",
+    ),
+    (
+        "No data left over from uninstalled Flatpak apps.",
+        "Nenhum dado sobrou de apps Flatpak desinstalados.",
+    ),
+    (
+        "To delete them: numapilot apps leftovers --clean",
+        "Para apagar: numapilot apps leftovers --clean",
+    ),
+    (
+        "No package left without a use.",
+        "Nenhum pacote ficou sem uso.",
+    ),
+    (
+        "the pacman lock is not stale: nothing to do",
+        "a trava do pacman não está esquecida: nada a fazer",
+    ),
+    ("pacman is free", "pacman livre"),
+    ("no reboot pending", "nenhum reinício pendente"),
+    (
+        "no package left without a use",
+        "nenhum pacote ficou sem uso",
+    ),
+    (
+        "Update Flatpak (each installation on its own): numapilot apps upkeep flatpak",
+        "Atualizar o Flatpak (cada instalação separada): numapilot apps upkeep flatpak",
+    ),
+    ("Apps and upkeep", "Apps e manutenção"),
+    ("pacman lock", "trava do pacman"),
+    (
+        "Installed apps → Upkeep → \"Remove the lock\" (or numapilot apps upkeep unlock)",
+        "Apps instalados → Manutenção → \"Tirar a trava\" (ou numapilot apps upkeep unlock)",
+    ),
+    ("reboot", "reinício"),
+    (
+        "Reboot when you can: new USB devices and file systems may not load until then",
+        "Reinicie quando puder: até lá, dispositivos USB novos e sistemas de arquivos podem não carregar",
+    ),
+    ("menu shortcuts", "atalhos do menu"),
+    (
+        "Installed apps → Upkeep (or numapilot apps orphans --clean)",
+        "Apps instalados → Manutenção (ou numapilot apps orphans --clean)",
+    ),
+    ("Flatpak data", "dados do Flatpak"),
+    (
+        "Installed apps → Upkeep (or numapilot apps leftovers --clean)",
+        "Apps instalados → Manutenção (ou numapilot apps leftovers --clean)",
+    ),
 ];

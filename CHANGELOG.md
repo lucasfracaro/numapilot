@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Installed apps tab** (`src/installed.rs`, `numapilot apps`, ideas from Linux Toys 7.12, no code
+  copied): everything installed from every source (menu entries of packages, AUR, Flatpak, Snap
+  and AppImages; Steam games; packages installed on purpose, npm, pipx, cargo and community
+  programs with no menu entry) under the **menu name** in the system language, one row per app
+  even when it comes from two sources, search over names (both languages), descriptions, keywords,
+  packages and ids, filter per source, sort by size. The last scan is cached in
+  `~/.cache/numapilot/installed.json` and shows at once; a new one runs in the background.
+  **Remove…** goes through the source that owns it (`origin::uninstall_plan`, now also Snap and
+  Steam). The **Programs tab** shows running programs by their menu name too.
+- **Provider protection**: `flatpak` cannot be removed while Flatpak apps are installed, `snapd`
+  while snaps are, nor the only AUR helper (paru/yay) while there are AUR packages.
+- **Upkeep** (`src/upkeep.rs`, panel in the new tab, `numapilot apps upkeep`, `doctor`): stale
+  pacman lock (checked again before removing it), pending reboot after a kernel update, packages
+  nothing uses (`pacman -Rns` in a terminal, pacman asks), Flatpak update per installation with
+  explicit refs, menu shortcuts of removed programs (`apps orphans`; AppImages renamed by an update
+  are kept) and data of uninstalled Flatpak apps in `~/.var/app` (`apps leftovers`).
 - Data science: **Spyder opens as a native Wayland client** on Wayland desktops. Through Xwayland
   (no shared memory with the host, no GPU) every redraw went over the X socket and KWin's main
   thread stalled with it ("main thread was hanging"), freezing the mouse. The container now gets

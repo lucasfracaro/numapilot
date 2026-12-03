@@ -1,0 +1,1486 @@
+//! Everything installed on this PC, from every source, under the name people know it by
+//! ("Firefox", "Visual Studio Code"), not the package or executable name: menu shortcuts of
+//! packages, AUR, Flatpak, Snap and AppImages, Steam games, and the tools with no menu entry
+//! (packages installed on purpose, npm, pipx, cargo, community programs).
+//!
+//! The same app installed from two sources (pacman and Flatpak, say) is one entry with both
+//! sources, and removal goes through the source that really owns it (`origin::uninstall_plan`).
+//! The last scan is kept in `~/.cache/numapilot/installed.json` so the list shows up at once
+//! and is refreshed in the background (idea from Linux Toys' installed snapshot).
+//!
+//! Also here: leftover menu shortcuts whose program is gone (`orphan_shortcuts`), data of
+//! uninstalled Flatpak apps (`flatpak_leftovers`) and the packages that others depend on to
+//! keep working (`provider_blocker`).
+
+use crate::origin::Source;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
+pub enum Kind {
+    /// Has a menu entry (or is an AppImage).
+    App,
+    /// Steam game.
+    Game,
+    /// No menu entry: command line tools, libraries, runtimes.
+    Tool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Origin {
+    pub source: Source,
+    pub version: Option<String>,
+    /// Bytes on disk, when the source tells.
+    pub size: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    /// Name shown in the menu (in the system language).
+    pub name: String,
+    /// "Web browser", "Text editor"...
+    pub generic: Option<String>,
+    /// Comment or package description.
+    pub summary: Option<String>,
+    pub icon: Option<String>,
+    pub kind: Kind,
+    pub sources: Vec<Origin>,
+    pub desktop: Option<PathBuf>,
+    pub exec: Option<String>,
+    /// Package names, ids, executable and keywords, lowercased, for the search.
+    pub search: String,
+}
+
+impl Entry {
+    /// Largest size among the sources (two sources = two copies, the largest counts).
+    pub fn size(&self) -> Option<u64> {
+        self.sources.iter().filter_map(|o| o.size).max()
+    }
+
+    /// Short names of the sources: "pacman", "AUR", "Flatpak"...
+    pub fn labels(&self) -> Vec<&'static str> {
+        let mut v: Vec<&'static str> = self.sources.iter().map(|o| label(&o.source)).collect();
+        v.dedup();
+        v
+    }
+
+    pub fn version(&self) -> Option<&str> {
+        self.sources.iter().find_map(|o| o.version.as_deref())
+    }
+}
+
+/// Short name of a source, for the filter and the source column.
+pub fn label(s: &Source) -> &'static str {
+    match s {
+        Source::Pacman { aur: false, .. } => "pacman",
+        Source::Pacman { aur: true, .. } => "AUR",
+        Source::Flatpak { .. } => "Flatpak",
+        Source::Snap { .. } => "Snap",
+        Source::Steam { .. } => "Steam",
+        Source::Npm { .. } => "npm",
+        Source::Pipx { .. } => "pipx",
+        Source::Cargo { .. } => "cargo",
+        Source::Numapilot { .. } => "numapilot",
+        Source::Manual { paths, .. }
+            if paths
+                .first()
+                .is_some_and(|p| p.to_string_lossy().to_lowercase().ends_with(".appimage")) =>
+        {
+            "AppImage"
+        }
+        Source::Manual { .. } => crate::t2!("file", "arquivo"),
+        Source::Unknown => "?",
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Snapshot {
+    /// Unix time of the scan.
+    pub at: u64,
+    pub entries: Vec<Entry>,
+}
+
+/// "1.4 GB" / "350 MB" / "12 kB"
+pub fn fmt_size(b: u64) -> String {
+    let f = b as f64;
+    if f >= 1073741824.0 {
+        format!("{:.1} GB", f / 1073741824.0)
+    } else if f >= 1048576.0 {
+        format!("{:.0} MB", f / 1048576.0)
+    } else {
+        format!("{:.0} kB", f / 1024.0)
+    }
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+}
+
+pub fn cache_file() -> PathBuf {
+    std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join(".cache"))
+        .join("numapilot/installed.json")
+}
+
+/// The last scan, at once (no program is run).
+pub fn load_cached() -> Option<Snapshot> {
+    serde_json::from_str(&std::fs::read_to_string(cache_file()).ok()?).ok()
+}
+
+fn save(s: &Snapshot) {
+    let f = cache_file();
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Ok(t) = serde_json::to_string(s) {
+        let tmp = f.with_extension("json.tmp");
+        if std::fs::write(&tmp, t).is_ok() {
+            let _ = std::fs::rename(tmp, f);
+        }
+    }
+}
+
+/// Output of a command in the C locale (stable texts and numbers), or None if it failed.
+fn run_c(cmd: &str, args: &[&str]) -> Option<String> {
+    let o = Command::new(cmd)
+        .args(args)
+        .env("LC_ALL", "C")
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    o.status
+        .success()
+        .then(|| String::from_utf8_lossy(&o.stdout).to_string())
+}
+
+// ---------------------------------------------------------------- pacman
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PkgInfo {
+    pub version: String,
+    pub description: String,
+    pub size: u64,
+    pub explicit: bool,
+}
+
+/// "1.50 MiB" → bytes (pacman and flatpak sizes).
+pub fn parse_size(s: &str) -> Option<u64> {
+    let mut it = s.split_whitespace();
+    let n: f64 = it.next()?.replace(',', ".").parse().ok()?;
+    let mult = match it.next().unwrap_or("B").trim_end_matches('/') {
+        "B" | "bytes" => 1.0,
+        "KiB" => 1024.0,
+        "MiB" => 1048576.0,
+        "GiB" => 1073741824.0,
+        "TiB" => 1099511627776.0,
+        "kB" | "KB" => 1e3,
+        "MB" => 1e6,
+        "GB" => 1e9,
+        "TB" => 1e12,
+        _ => return None,
+    };
+    Some((n * mult) as u64)
+}
+
+/// `LC_ALL=C pacman -Qi` (all the installed packages) → name → info.
+pub fn parse_pacman_qi(text: &str) -> BTreeMap<String, PkgInfo> {
+    let mut out = BTreeMap::new();
+    let mut name = String::new();
+    let mut info = PkgInfo::default();
+    let mut key = String::new();
+    let flush = |name: &mut String, info: &mut PkgInfo, out: &mut BTreeMap<String, PkgInfo>| {
+        if !name.is_empty() {
+            out.insert(std::mem::take(name), std::mem::take(info));
+        }
+    };
+    for l in text.lines() {
+        if l.trim().is_empty() {
+            flush(&mut name, &mut info, &mut out);
+            continue;
+        }
+        let (k, v) = match l.split_once(" : ") {
+            Some((k, v)) if !l.starts_with(' ') => (k.trim().to_string(), v.trim()),
+            _ => {
+                // continuation line of a long field
+                if key == "Description" {
+                    info.description.push(' ');
+                    info.description.push_str(l.trim());
+                }
+                continue;
+            }
+        };
+        key = k;
+        match key.as_str() {
+            "Name" => {
+                flush(&mut name, &mut info, &mut out);
+                name = v.to_string();
+            }
+            "Version" => info.version = v.to_string(),
+            "Description" => info.description = v.to_string(),
+            "Installed Size" => info.size = parse_size(v).unwrap_or(0),
+            "Install Reason" => info.explicit = v.starts_with("Explicitly"),
+            _ => {}
+        }
+    }
+    flush(&mut name, &mut info, &mut out);
+    out
+}
+
+/// `LC_ALL=C pacman -Qo FILE...` → file → package.
+pub fn parse_pacman_qo(text: &str) -> BTreeMap<PathBuf, String> {
+    text.lines()
+        .filter_map(|l| {
+            let (f, rest) = l.split_once(" is owned by ")?;
+            Some((
+                PathBuf::from(f),
+                rest.split_whitespace().next()?.to_string(),
+            ))
+        })
+        .collect()
+}
+
+fn pacman_owners(files: &[PathBuf]) -> BTreeMap<PathBuf, String> {
+    let mut out = BTreeMap::new();
+    if files.is_empty() || !crate::containers::which("pacman") {
+        return out;
+    }
+    for chunk in files.chunks(400) {
+        let mut c = Command::new("pacman");
+        c.arg("-Qo")
+            .args(chunk)
+            .env("LC_ALL", "C")
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        // exits 1 when some file has no owner: the others are still in stdout
+        if let Ok(o) = c.output() {
+            out.extend(parse_pacman_qo(&String::from_utf8_lossy(&o.stdout)));
+        }
+    }
+    out
+}
+
+struct Pacman {
+    info: BTreeMap<String, PkgInfo>,
+    foreign: BTreeSet<String>,
+}
+
+impl Pacman {
+    fn load() -> Pacman {
+        let info = run_c("pacman", &["-Qi"])
+            .map(|t| parse_pacman_qi(&t))
+            .unwrap_or_default();
+        let foreign = run_c("pacman", &["-Qqm"])
+            .map(|t| t.lines().map(|l| l.trim().to_string()).collect())
+            .unwrap_or_default();
+        Pacman { info, foreign }
+    }
+
+    fn origin(&self, pkg: &str) -> Origin {
+        let i = self.info.get(pkg);
+        Origin {
+            source: Source::Pacman {
+                pkg: pkg.to_string(),
+                aur: self.foreign.contains(pkg),
+                version: i.map(|i| i.version.clone()).unwrap_or_default(),
+            },
+            version: i.map(|i| i.version.clone()),
+            size: i.map(|i| i.size).filter(|s| *s > 0),
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Flatpak and Snap
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FlatpakApp {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub user: bool,
+    pub size: Option<u64>,
+}
+
+/// `flatpak list --app --columns=application,name,version,installation,size`
+pub fn parse_flatpak_list(text: &str) -> Vec<FlatpakApp> {
+    text.lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let id = f.first()?.trim();
+            if id.is_empty() || !id.contains('.') {
+                return None;
+            }
+            Some(FlatpakApp {
+                id: id.to_string(),
+                name: f.get(1).map(|s| s.trim()).unwrap_or(id).to_string(),
+                version: f.get(2).map(|s| s.trim()).unwrap_or("").to_string(),
+                user: f.get(3).is_some_and(|s| s.trim() == "user"),
+                size: f.get(4).and_then(|s| parse_size(s.trim())),
+            })
+        })
+        .collect()
+}
+
+/// Installed Flatpak apps; None if Flatpak could not be asked (not installed = empty list).
+pub fn flatpak_apps() -> Option<Vec<FlatpakApp>> {
+    if !crate::containers::which("flatpak") {
+        return Some(vec![]);
+    }
+    run_c(
+        "flatpak",
+        &[
+            "list",
+            "--app",
+            "--columns=application,name,version,installation,size",
+        ],
+    )
+    .map(|t| parse_flatpak_list(&t))
+}
+
+/// `snap list` → (name, version)
+pub fn parse_snap_list(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .skip(1)
+        .filter_map(|l| {
+            let mut f = l.split_whitespace();
+            Some((f.next()?.to_string(), f.next().unwrap_or("").to_string()))
+        })
+        .collect()
+}
+
+fn snaps() -> Option<Vec<(String, String)>> {
+    if !crate::containers::which("snap") {
+        return Some(vec![]);
+    }
+    run_c("snap", &["list"]).map(|t| parse_snap_list(&t))
+}
+
+/// Snaps that are platform pieces, not apps.
+fn snap_runtime(name: &str) -> bool {
+    matches!(name, "snapd" | "bare" | "gtk-common-themes")
+        || name.starts_with("core")
+        || name.starts_with("gnome-")
+        || name.starts_with("kde-frameworks")
+        || name.starts_with("mesa-")
+}
+
+// ---------------------------------------------------------------- names
+
+/// "Foo_Bar-1.2.3-x86_64.AppImage" → "Foo Bar"
+pub fn appimage_name(file: &str) -> String {
+    let base = crate::util::basename(file);
+    let stem = if base.to_lowercase().ends_with(".appimage") {
+        &base[..base.len() - ".appimage".len()]
+    } else {
+        base
+    };
+    let mut words: Vec<&str> = vec![];
+    for w in stem.split(['-', '_', ' ']) {
+        let lw = w.to_lowercase();
+        let version = lw
+            .trim_start_matches('v')
+            .starts_with(|c: char| c.is_ascii_digit());
+        let arch = matches!(
+            lw.as_str(),
+            "x86" | "64" | "x86_64" | "amd64" | "x64" | "linux" | "aarch64" | "arm64" | "appimage"
+        );
+        if !words.is_empty() && (version || arch) {
+            break;
+        }
+        if !w.is_empty() {
+            words.push(w);
+        }
+    }
+    if words.is_empty() {
+        return stem.to_string();
+    }
+    words.join(" ")
+}
+
+/// Field in the system language (Key[pt_BR], Key[pt]) or the plain one.
+fn local_field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let lang = std::env::var("LC_MESSAGES")
+        .ok()
+        .filter(|l| !l.is_empty())
+        .or_else(|| std::env::var("LANG").ok())
+        .unwrap_or_default();
+    let full = lang.split('.').next().unwrap_or("");
+    let short = full.split('_').next().unwrap_or("");
+    [full, short]
+        .iter()
+        .filter(|l| !l.is_empty() && **l != "C")
+        .find_map(|l| crate::apps::dget(text, &format!("{key}[{l}]")))
+        .or_else(|| crate::apps::dget(text, key))
+        .filter(|v| !v.is_empty())
+}
+
+/// Desktop Entry field codes (%U, %f...) are not part of the command.
+fn strip_field_codes(exec: &str) -> String {
+    let mut out = String::new();
+    let mut it = exec.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '%' {
+            match it.peek() {
+                Some('%') => {
+                    out.push('%');
+                    it.next();
+                }
+                Some(_) => {
+                    it.next();
+                }
+                None => {}
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// "numapilot run [options] -- program args" → "program args"
+fn strip_numapilot(exec: &str) -> String {
+    let first = exec.split_whitespace().next().unwrap_or("");
+    if crate::util::basename(first.trim_matches('"')) == "numapilot"
+        && let Some((_, rest)) = exec.split_once(" -- ")
+    {
+        return rest.to_string();
+    }
+    exec.to_string()
+}
+
+// ---------------------------------------------------------------- scan
+
+struct Desk {
+    file: PathBuf,
+    name: String,
+    generic: Option<String>,
+    summary: Option<String>,
+    icon: Option<String>,
+    keywords: String,
+    exec: String,
+    flatpak: Option<String>,
+    snap: Option<String>,
+    appimage: Option<PathBuf>,
+}
+
+fn read_desktops() -> Vec<Desk> {
+    let mut seen = BTreeSet::new();
+    let mut v = vec![];
+    let h = home();
+    for dir in crate::desktop::search_dirs() {
+        let ds = dir.to_string_lossy().to_string();
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+        files.sort();
+        for p in files {
+            if p.extension().is_none_or(|x| x != "desktop") {
+                continue;
+            }
+            let f = p
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
+            // the first in the list wins (the user's hides the system's)
+            if !seen.insert(f.clone()) {
+                continue;
+            }
+            let Ok(t) = std::fs::read_to_string(&p) else {
+                continue;
+            };
+            let d = |k| crate::apps::dget(&t, k);
+            if d("NoDisplay") == Some("true")
+                || d("Hidden") == Some("true")
+                || d("Type").is_some_and(|x| x != "Application")
+            {
+                continue;
+            }
+            // numapilot's own launchers (saved choices, AI tools, containers): Shortcuts tab
+            if d("X-Numapilot") == Some("true") && d("X-Numapilot-Exec").is_none() {
+                continue;
+            }
+            let Some(exec) = d("X-Numapilot-Exec").or_else(|| d("Exec")) else {
+                continue;
+            };
+            let exec = strip_field_codes(&strip_numapilot(exec));
+            // Steam games with a menu shortcut come in through the Steam list
+            if exec.contains("steam://rungameid/") {
+                continue;
+            }
+            let stem = f.trim_end_matches(".desktop").to_string();
+            let flatpak = d("X-Flatpak").map(String::from).or_else(|| {
+                (ds.contains("/flatpak/exports/")).then(|| {
+                    crate::origin::program_of(&exec)
+                        .filter(|(k, _)| k == "flatpak")
+                        .map(|(_, id)| id)
+                        .unwrap_or_else(|| stem.clone())
+                })
+            });
+            let snap = d("X-SnapInstanceName").map(String::from).or_else(|| {
+                ds.contains("snapd")
+                    .then(|| stem.split('_').next().unwrap_or(&stem).to_string())
+            });
+            let appimage = crate::origin::program_of(&exec)
+                .map(|(_, p)| PathBuf::from(p))
+                .filter(|p| p.to_string_lossy().to_lowercase().ends_with(".appimage"))
+                .map(|p| {
+                    if p.is_absolute() {
+                        p
+                    } else {
+                        crate::origin::which(&p.to_string_lossy()).unwrap_or_else(|| h.join(p))
+                    }
+                });
+            let name = local_field(&t, "Name").unwrap_or(&stem).to_string();
+            v.push(Desk {
+                file: p.clone(),
+                generic: local_field(&t, "GenericName")
+                    .filter(|g| *g != name)
+                    .map(String::from),
+                summary: local_field(&t, "Comment").map(String::from),
+                icon: d("Icon").map(String::from),
+                // the plain (English) names too: a search works in either language
+                keywords: [
+                    local_field(&t, "Keywords"),
+                    d("Keywords"),
+                    d("Name"),
+                    d("GenericName"),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(";"),
+                name,
+                exec,
+                flatpak,
+                snap,
+                appimage,
+            });
+        }
+    }
+    v
+}
+
+/// AppImages in the usual folders.
+pub fn appimage_dirs() -> Vec<PathBuf> {
+    let h = home();
+    [
+        "AppImages",
+        "Applications",
+        "Aplicativos",
+        ".local/bin",
+        "Downloads",
+        "Applications/AppImages",
+    ]
+    .iter()
+    .map(|d| h.join(d))
+    .collect()
+}
+
+fn loose_appimages() -> Vec<PathBuf> {
+    let mut v = vec![];
+    for d in appimage_dirs() {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if e.file_name()
+                .to_string_lossy()
+                .to_lowercase()
+                .ends_with(".appimage")
+                && p.is_file()
+            {
+                v.push(p);
+            }
+        }
+    }
+    v
+}
+
+fn file_size(p: &Path) -> Option<u64> {
+    std::fs::metadata(p)
+        .ok()
+        .map(|m| m.len())
+        .filter(|s| *s > 0)
+}
+
+fn search_blob(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .filter(|p| !p.is_empty())
+        .map(|p| p.to_lowercase())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Source of a program outside the package manager (npm, pipx, cargo, community, file).
+fn source_of_file(real: &Path, h: &Path) -> Source {
+    if let Some(s) = crate::origin::source_from_path(real, h) {
+        return s;
+    }
+    if real.starts_with(h.join(".cargo/bin")) {
+        return Source::Cargo {
+            krate: crate::util::basename(&real.to_string_lossy()).to_string(),
+        };
+    }
+    Source::Manual {
+        paths: vec![real.to_path_buf()],
+        root: !real.starts_with(h),
+    }
+}
+
+/// Merge entries of the same app installed from different sources (same name, same kind).
+pub fn merge(entries: Vec<Entry>) -> Vec<Entry> {
+    let mut out: Vec<Entry> = vec![];
+    for e in entries {
+        let key = e.name.to_lowercase();
+        if let Some(prev) = out.iter_mut().find(|p| {
+            p.kind == e.kind
+                && p.name.to_lowercase() == key
+                && e.sources.iter().all(|s| {
+                    p.sources.iter().all(|ps| {
+                        std::mem::discriminant(&ps.source) != std::mem::discriminant(&s.source)
+                    })
+                })
+        }) {
+            prev.sources.extend(e.sources);
+            prev.search = format!("{}\n{}", prev.search, e.search);
+            if prev.summary.is_none() {
+                prev.summary = e.summary;
+            }
+            continue;
+        }
+        out.push(e);
+    }
+    out
+}
+
+/// Scans every source (takes ~1 s) and saves the result for the next time.
+pub fn scan() -> Snapshot {
+    let h = home();
+    let pac = Pacman::load();
+    let flat = flatpak_apps().unwrap_or_default();
+    let snap_list = snaps().unwrap_or_default();
+    // shortcuts whose program is gone are not installed apps (the upkeep panel lists them)
+    let flat_ids: BTreeSet<String> = flat.iter().map(|f| f.id.clone()).collect();
+    let snap_ids: BTreeSet<String> = snap_list.iter().map(|s| s.0.clone()).collect();
+    let user_dir = crate::desktop::user_dir();
+    let desks: Vec<Desk> = read_desktops()
+        .into_iter()
+        .filter(|d| {
+            !d.file.starts_with(&user_dir)
+                || orphan_reason(&d.file, Some(&flat_ids), Some(&snap_ids)).is_none()
+        })
+        .collect();
+
+    // who owns each shortcut: the .desktop file itself, else the program it starts
+    let mut ask: Vec<PathBuf> = desks
+        .iter()
+        .filter(|d| d.flatpak.is_none() && d.snap.is_none() && d.appimage.is_none())
+        .filter(|d| !d.file.starts_with(&h))
+        .map(|d| d.file.clone())
+        .collect();
+    let mut exe_of: BTreeMap<PathBuf, PathBuf> = BTreeMap::new();
+    for d in &desks {
+        if d.flatpak.is_some() || d.snap.is_some() || d.appimage.is_some() {
+            continue;
+        }
+        if let Some((_, prog)) = crate::origin::program_of(&d.exec)
+            && let Some(link) = crate::origin::which(&prog)
+        {
+            let real = std::fs::canonicalize(&link).unwrap_or(link);
+            ask.push(real.clone());
+            exe_of.insert(d.file.clone(), real);
+        }
+    }
+    ask.sort();
+    ask.dedup();
+    let owner = pacman_owners(&ask);
+
+    let mut entries = vec![];
+    let mut used_pkgs: BTreeSet<String> = BTreeSet::new();
+    let mut used_flatpaks: BTreeSet<String> = BTreeSet::new();
+    let mut used_snaps: BTreeSet<String> = BTreeSet::new();
+    let mut used_appimages: BTreeSet<PathBuf> = BTreeSet::new();
+    for d in desks {
+        let exe = exe_of.get(&d.file);
+        let mut ids: Vec<String> = vec![];
+        let origin = if let Some(id) = &d.flatpak {
+            used_flatpaks.insert(id.clone());
+            ids.push(id.clone());
+            let f = flat.iter().find(|f| &f.id == id);
+            Origin {
+                source: Source::Flatpak {
+                    id: id.clone(),
+                    user: f
+                        .map(|f| f.user)
+                        .unwrap_or_else(|| h.join(".local/share/flatpak/app").join(id).exists()),
+                },
+                version: f.map(|f| f.version.clone()).filter(|v| !v.is_empty()),
+                size: f.and_then(|f| f.size),
+            }
+        } else if let Some(name) = &d.snap {
+            used_snaps.insert(name.clone());
+            ids.push(name.clone());
+            Origin {
+                source: Source::Snap { name: name.clone() },
+                version: snap_list.iter().find(|s| &s.0 == name).map(|s| s.1.clone()),
+                size: None,
+            }
+        } else if let Some(p) = &d.appimage {
+            used_appimages.insert(p.clone());
+            Origin {
+                source: Source::Manual {
+                    paths: vec![p.clone()],
+                    root: !p.starts_with(&h),
+                },
+                version: None,
+                size: file_size(p),
+            }
+        } else if let Some(pkg) = owner
+            .get(&d.file)
+            .or_else(|| exe.and_then(|e| owner.get(e)))
+        {
+            used_pkgs.insert(pkg.clone());
+            ids.push(pkg.clone());
+            pac.origin(pkg)
+        } else if let Some(real) = exe {
+            Origin {
+                source: source_of_file(real, &h),
+                version: None,
+                size: file_size(real),
+            }
+        } else {
+            Origin {
+                source: Source::Unknown,
+                version: None,
+                size: None,
+            }
+        };
+        let summary = d.summary.clone().or_else(|| match &origin.source {
+            Source::Pacman { pkg, .. } => pac
+                .info
+                .get(pkg)
+                .map(|i| i.description.clone())
+                .filter(|s| !s.is_empty()),
+            _ => None,
+        });
+        let exe_name = crate::origin::program_of(&d.exec)
+            .map(|(_, p)| crate::util::basename(&p).to_string())
+            .unwrap_or_default();
+        let file_stem = d
+            .file
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let search = search_blob(&[
+            &d.name,
+            d.generic.as_deref().unwrap_or(""),
+            summary.as_deref().unwrap_or(""),
+            &d.keywords,
+            &exe_name,
+            &file_stem,
+            &ids.join(" "),
+            label(&origin.source),
+        ]);
+        entries.push(Entry {
+            name: d.name,
+            generic: d.generic,
+            summary,
+            icon: d.icon,
+            kind: Kind::App,
+            sources: vec![origin],
+            desktop: Some(d.file),
+            exec: Some(d.exec),
+            search,
+        });
+    }
+
+    // Flatpak apps with no menu entry
+    for f in flat.iter().filter(|f| !used_flatpaks.contains(&f.id)) {
+        entries.push(Entry {
+            name: f.name.clone(),
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: Kind::App,
+            sources: vec![Origin {
+                source: Source::Flatpak {
+                    id: f.id.clone(),
+                    user: f.user,
+                },
+                version: Some(f.version.clone()).filter(|v| !v.is_empty()),
+                size: f.size,
+            }],
+            desktop: None,
+            exec: Some(format!("flatpak run {}", f.id)),
+            search: search_blob(&[&f.name, &f.id, "flatpak"]),
+        });
+    }
+    // snaps with no menu entry
+    for (name, ver) in snap_list.iter().filter(|s| !used_snaps.contains(&s.0)) {
+        entries.push(Entry {
+            name: name.clone(),
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: if snap_runtime(name) {
+                Kind::Tool
+            } else {
+                Kind::App
+            },
+            sources: vec![Origin {
+                source: Source::Snap { name: name.clone() },
+                version: Some(ver.clone()),
+                size: None,
+            }],
+            desktop: None,
+            exec: None,
+            search: search_blob(&[name, "snap"]),
+        });
+    }
+    // AppImages not integrated into the menu
+    for p in loose_appimages() {
+        if used_appimages.contains(&p) {
+            continue;
+        }
+        let file = p.to_string_lossy().to_string();
+        let name = appimage_name(&file);
+        entries.push(Entry {
+            search: search_blob(&[&name, crate::util::basename(&file), "appimage"]),
+            name,
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: Kind::App,
+            sources: vec![Origin {
+                source: Source::Manual {
+                    paths: vec![p.clone()],
+                    root: false,
+                },
+                version: None,
+                size: file_size(&p),
+            }],
+            desktop: None,
+            exec: Some(file),
+        });
+    }
+    // Steam games
+    for (id, name) in crate::steam::installed_games() {
+        entries.push(Entry {
+            search: search_blob(&[&name, &id, "steam"]),
+            name,
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: Kind::Game,
+            sources: vec![Origin {
+                source: Source::Steam { appid: id.clone() },
+                version: None,
+                size: crate::steam::game_size(&id),
+            }],
+            desktop: None,
+            exec: Some(format!("steam steam://rungameid/{id}")),
+        });
+    }
+    // packages installed on purpose that have no menu entry
+    for (pkg, i) in pac
+        .info
+        .iter()
+        .filter(|(p, i)| i.explicit && !used_pkgs.contains(*p))
+    {
+        entries.push(Entry {
+            name: pkg.clone(),
+            generic: None,
+            summary: Some(i.description.clone()).filter(|s| !s.is_empty()),
+            icon: None,
+            kind: Kind::Tool,
+            sources: vec![pac.origin(pkg)],
+            desktop: None,
+            exec: None,
+            search: search_blob(&[
+                pkg,
+                &i.description,
+                if pac.foreign.contains(pkg) {
+                    "aur"
+                } else {
+                    "pacman"
+                },
+            ]),
+        });
+    }
+    for (src, name) in user_tools(&h) {
+        let l = label(&src);
+        entries.push(Entry {
+            search: search_blob(&[&name, l]),
+            name,
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: Kind::Tool,
+            sources: vec![Origin {
+                size: match &src {
+                    Source::Numapilot { dir } => {
+                        Some(crate::origin::dir_size(dir, &mut 20_000)).filter(|s| *s > 0)
+                    }
+                    _ => None,
+                },
+                source: src,
+                version: None,
+            }],
+            desktop: None,
+            exec: None,
+        });
+    }
+
+    let mut entries = merge(entries);
+    entries.sort_by(|a, b| {
+        a.kind
+            .cmp(&b.kind)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let s = Snapshot { at: now, entries };
+    save(&s);
+    s
+}
+
+/// npm, pipx and cargo packages and community programs of this user.
+fn user_tools(h: &Path) -> Vec<(Source, String)> {
+    let mut v = vec![];
+    if crate::containers::which("npm")
+        && let Some(t) = run_c("npm", &["ls", "-g", "--depth=0", "--parseable"])
+    {
+        for l in t.lines().skip(1) {
+            if let Some(rest) = l.split("/node_modules/").last() {
+                let pkg = rest.trim().to_string();
+                if !pkg.is_empty() && !matches!(pkg.as_str(), "npm" | "corepack") {
+                    v.push((Source::Npm { pkg: pkg.clone() }, pkg));
+                }
+            }
+        }
+    }
+    if crate::containers::which("pipx")
+        && let Some(t) = run_c("pipx", &["list", "--short"])
+    {
+        for l in t.lines() {
+            if let Some(pkg) = l.split_whitespace().next() {
+                v.push((Source::Pipx { pkg: pkg.into() }, pkg.into()));
+            }
+        }
+    }
+    if h.join(".cargo/bin").is_dir()
+        && crate::containers::which("cargo")
+        && let Some(t) = run_c("cargo", &["install", "--list"])
+    {
+        for l in t.lines().filter(|l| !l.starts_with(' ')) {
+            if let Some(krate) = l.split_whitespace().next() {
+                v.push((
+                    Source::Cargo {
+                        krate: krate.into(),
+                    },
+                    krate.into(),
+                ));
+            }
+        }
+    }
+    let com = h.join(".local/share/numapilot/comunidade");
+    for e in std::fs::read_dir(com).into_iter().flatten().flatten() {
+        if e.path().is_dir() {
+            let n = e.file_name().to_string_lossy().to_string();
+            v.push((Source::Numapilot { dir: e.path() }, n));
+        }
+    }
+    v
+}
+
+/// Search by name, generic name, description, keywords, package, id, executable or source
+/// (every word has to match; case-insensitive).
+pub fn matches(e: &Entry, query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    q.split_whitespace().all(|w| e.search.contains(w))
+}
+
+/// What `origin::uninstall_plan` needs for one source of an entry.
+pub fn trace_of(e: &Entry, o: &Origin) -> crate::origin::Trace {
+    let h = home();
+    let mut names: Vec<String> = vec![e.name.to_lowercase().replace(' ', "-")];
+    match &o.source {
+        Source::Pacman { pkg, .. } => names.push(pkg.clone()),
+        Source::Flatpak { id, .. } => names.push(id.clone()),
+        Source::Npm { pkg } => names.push(pkg.trim_start_matches('@').replace('/', "-")),
+        Source::Pipx { pkg } => names.push(pkg.clone()),
+        Source::Cargo { krate } => names.push(krate.clone()),
+        Source::Snap { name } => names.push(name.clone()),
+        _ => {}
+    }
+    if let Some((_, p)) = e.exec.as_deref().and_then(crate::origin::program_of) {
+        names.push(
+            crate::util::basename(&p)
+                .trim_end_matches(".AppImage")
+                .to_lowercase(),
+        );
+    }
+    names.sort();
+    names.dedup();
+    let exe = match &o.source {
+        Source::Manual { paths, .. } => paths.first().cloned(),
+        _ => None,
+    };
+    // a shortcut made by hand for a loose file (not owned by a package) goes with it
+    let file = e.desktop.clone().filter(|d| {
+        d.starts_with(&h) && matches!(o.source, Source::Manual { .. } | Source::Numapilot { .. })
+    });
+    crate::origin::Trace {
+        file,
+        file_pkg: None,
+        app_dir: exe
+            .as_deref()
+            .and_then(|x| crate::origin::app_dir_of(x, &h)),
+        exe,
+        description: e.summary.clone(),
+        size: o.size,
+        configs: if matches!(o.source, Source::Steam { .. }) {
+            vec![]
+        } else {
+            crate::origin::config_dirs(&names, &h)
+        },
+        source: o.source.clone(),
+    }
+}
+
+// ---------------------------------------------------------------- leftovers
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Orphan {
+    pub file: PathBuf,
+    pub name: String,
+    pub reason: String,
+}
+
+/// An `.AppImage` path that disappeared but has a sibling of the same app (renamed by an
+/// update, "Foo-1.2" → "Foo-1.3"): the shortcut is not an orphan.
+fn appimage_sibling(missing: &Path) -> bool {
+    let n = missing
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+    if !n.to_lowercase().ends_with(".appimage") {
+        return false;
+    }
+    let want = appimage_name(&n).to_lowercase();
+    let Some(dir) = missing.parent() else {
+        return false;
+    };
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| {
+            let f = e.file_name().to_string_lossy().to_string();
+            f.to_lowercase().ends_with(".appimage") && appimage_name(&f).to_lowercase() == want
+        })
+}
+
+/// Why a user's .desktop shortcut no longer opens anything, or None if it does (or it cannot
+/// be told safely: wrappers such as `env`, `sh -c` and `wine` are left alone).
+pub fn orphan_reason(
+    file: &Path,
+    flatpaks: Option<&BTreeSet<String>>,
+    snaps: Option<&BTreeSet<String>>,
+) -> Option<String> {
+    let meta = std::fs::symlink_metadata(file).ok()?;
+    if meta.file_type().is_symlink() && !file.exists() {
+        return Some(crate::i18n::tr("broken link").into());
+    }
+    let t = std::fs::read_to_string(file).ok()?;
+    let d = |k| crate::apps::dget(&t, k);
+    if d("Type").is_some_and(|x| x != "Application") {
+        return None;
+    }
+    if let Some(te) = d("TryExec").filter(|x| !x.is_empty()) {
+        let p = Path::new(te);
+        if p.is_absolute() {
+            if !p.exists() && !appimage_sibling(p) {
+                return Some(crate::tf!("{te} no longer exists", "{te} não existe mais"));
+            }
+        } else if crate::origin::which(te).is_none() {
+            return Some(crate::tf!(
+                "the program {te} is not installed",
+                "o programa {te} não está instalado"
+            ));
+        }
+    }
+    let exec = strip_field_codes(&strip_numapilot(
+        d("X-Numapilot-Exec").or_else(|| d("Exec"))?,
+    ));
+    let toks = crate::origin::split_command(&exec);
+    let first = toks.first()?.clone();
+    let base = crate::util::basename(&first).to_string();
+    if base == "flatpak" {
+        if let Some((_, id)) = crate::origin::program_of(&exec)
+            && let Some(set) = flatpaks
+            && !set.contains(&id)
+        {
+            return Some(crate::tf!(
+                "the Flatpak {id} was uninstalled",
+                "o Flatpak {id} foi desinstalado"
+            ));
+        }
+        return None;
+    }
+    if base == "snap" && toks.get(1).is_some_and(|a| a == "run") {
+        if let Some(name) = toks
+            .get(2)
+            .map(|n| n.split('.').next().unwrap_or(n).to_string())
+            && let Some(set) = snaps
+            && !set.contains(&name)
+        {
+            return Some(crate::tf!(
+                "the Snap {name} was removed",
+                "o Snap {name} foi removido"
+            ));
+        }
+        return None;
+    }
+    if matches!(base.as_str(), "env" | "sh" | "bash" | "zsh" | "wine") {
+        return None;
+    }
+    let p = Path::new(&first);
+    if p.is_absolute() && !p.exists() && !appimage_sibling(p) {
+        return Some(crate::tf!(
+            "{first} no longer exists",
+            "{first} não existe mais"
+        ));
+    }
+    None
+}
+
+fn installed_sets() -> (Option<BTreeSet<String>>, Option<BTreeSet<String>>) {
+    let flat = flatpak_apps().map(|v| v.into_iter().map(|f| f.id).collect());
+    let snap = snaps().map(|v| v.into_iter().map(|s| s.0).collect());
+    (flat, snap)
+}
+
+/// Shortcuts in ~/.local/share/applications whose program is gone (Flatpak or Snap
+/// uninstalled, file deleted). The system's own folders are never touched.
+pub fn orphan_shortcuts() -> Vec<Orphan> {
+    let (flat, snap) = installed_sets();
+    let mut v = vec![];
+    let dir = crate::desktop::user_dir();
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return v;
+    };
+    let mut files: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    files.sort();
+    for f in files {
+        if f.extension().is_none_or(|x| x != "desktop") {
+            continue;
+        }
+        if let Some(reason) = orphan_reason(&f, flat.as_ref(), snap.as_ref()) {
+            let name = std::fs::read_to_string(&f)
+                .ok()
+                .and_then(|t| local_field(&t, "Name").map(String::from))
+                .unwrap_or_else(|| {
+                    f.file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string()
+                });
+            v.push(Orphan {
+                file: f,
+                name,
+                reason,
+            });
+        }
+    }
+    v
+}
+
+/// Deletes the given orphan shortcuts (only files inside the user's applications folder).
+pub fn clean_orphans(list: &[Orphan]) -> Result<usize, String> {
+    let dir = crate::desktop::user_dir();
+    let mut n = 0;
+    for o in list {
+        if o.file.parent() != Some(dir.as_path()) {
+            continue;
+        }
+        std::fs::remove_file(&o.file).map_err(|e| format!("{}: {e}", o.file.display()))?;
+        crate::log::info(&format!(
+            "removed orphan shortcut {} ({})",
+            o.file.display(),
+            o.reason
+        ));
+        n += 1;
+    }
+    if n > 0 && crate::containers::which("update-desktop-database") {
+        let _ = Command::new("update-desktop-database").arg(&dir).output();
+    }
+    Ok(n)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Leftover {
+    pub id: String,
+    pub dir: PathBuf,
+    pub size: u64,
+}
+
+/// Data folders (~/.var/app/ID) of Flatpak apps that are no longer installed.
+/// Empty when Flatpak could not be asked (never guesses).
+pub fn flatpak_leftovers() -> Vec<Leftover> {
+    let base = home().join(".var/app");
+    let Ok(rd) = std::fs::read_dir(&base) else {
+        return vec![];
+    };
+    let Some(apps) = flatpak_apps() else {
+        return vec![];
+    };
+    let installed: BTreeSet<String> = apps.into_iter().map(|f| f.id).collect();
+    let mut v: Vec<Leftover> = rd
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|id| id.contains('.') && !installed.contains(id))
+        .map(|id| {
+            let dir = base.join(&id);
+            Leftover {
+                size: crate::origin::dir_size(&dir, &mut 50_000),
+                id,
+                dir,
+            }
+        })
+        .collect();
+    v.sort_by_key(|l| std::cmp::Reverse(l.size));
+    v
+}
+
+/// Deletes leftover data folders (only directly inside ~/.var/app, and only if the app is
+/// still not installed).
+pub fn remove_leftovers(ids: &[String]) -> Result<usize, String> {
+    let base = home().join(".var/app");
+    let installed: BTreeSet<String> = flatpak_apps()
+        .ok_or_else(|| crate::i18n::tr("could not ask Flatpak what is installed").to_string())?
+        .into_iter()
+        .map(|f| f.id)
+        .collect();
+    let mut n = 0;
+    for id in ids {
+        if id.is_empty() || id.contains('/') || id.starts_with('.') || installed.contains(id) {
+            continue;
+        }
+        let d = base.join(id);
+        if d.is_dir() {
+            std::fs::remove_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
+            crate::log::info(&format!("removed leftover Flatpak data {}", d.display()));
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+// ---------------------------------------------------------------- providers
+
+/// Why removing this package would leave other installed things stranded (the Flatpak or
+/// Snap runtime with apps still installed, the only AUR helper with AUR packages), if so.
+pub fn provider_blocker(pkg: &str) -> Option<String> {
+    match pkg {
+        "flatpak" => {
+            let n = flatpak_apps().map(|v| v.len()).unwrap_or(0);
+            (n > 0).then(|| {
+                crate::tf!(
+                    "{n} Flatpak apps are still installed: remove them first",
+                    "ainda há {n} apps Flatpak instalados: remova eles antes"
+                )
+            })
+        }
+        "snapd" => {
+            let n = snaps()
+                .map(|v| v.iter().filter(|s| !snap_runtime(&s.0)).count())
+                .unwrap_or(0);
+            (n > 0).then(|| {
+                crate::tf!(
+                    "{n} Snaps are still installed: remove them first",
+                    "ainda há {n} Snaps instalados: remova eles antes"
+                )
+            })
+        }
+        _ => {
+            let helper = ["paru", "yay"]
+                .into_iter()
+                .find(|h| pkg == *h || pkg.starts_with(&format!("{h}-")))?;
+            let other = if helper == "paru" { "yay" } else { "paru" };
+            if crate::containers::which(other) {
+                return None;
+            }
+            let n = run_c("pacman", &["-Qqm"])
+                .map(|t| {
+                    t.lines()
+                        .filter(|l| !l.trim().is_empty() && !l.starts_with(helper))
+                        .count()
+                })
+                .unwrap_or(0);
+            (n > 0).then(|| {
+                crate::tf!(
+                    "it is the only AUR helper and {n} AUR packages would get no more updates",
+                    "é o único ajudante do AUR e {n} pacotes do AUR ficariam sem atualização"
+                )
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes() {
+        assert_eq!(parse_size("1.50 MiB"), Some(1572864));
+        assert_eq!(parse_size("12.0 kB"), Some(12000));
+        assert_eq!(parse_size("2,5 GB"), Some(2_500_000_000));
+        assert_eq!(parse_size("0.00 B"), Some(0));
+        assert_eq!(parse_size("lots"), None);
+    }
+
+    #[test]
+    fn pacman_info() {
+        let t = "Name            : firefox\nVersion         : 140.0-1\nDescription     : Fast, Private & Safe Web Browser\n\
+                 Installed Size  : 250.10 MiB\nInstall Reason  : Explicitly installed\n\n\
+                 Name            : nss\nVersion         : 3.1-1\nDescription     : Network Security\n\
+                 Installed Size  : 4.00 MiB\nInstall Reason  : Installed as a dependency for another package\n";
+        let m = parse_pacman_qi(t);
+        assert_eq!(m.len(), 2);
+        assert!(m["firefox"].explicit);
+        assert!(!m["nss"].explicit);
+        assert_eq!(m["firefox"].version, "140.0-1");
+        assert_eq!(m["nss"].size, 4 * 1048576);
+        let o = parse_pacman_qo(
+            "/usr/share/applications/firefox.desktop is owned by firefox 140.0-1\n",
+        );
+        assert_eq!(
+            o.get(Path::new("/usr/share/applications/firefox.desktop"))
+                .map(String::as_str),
+            Some("firefox")
+        );
+    }
+
+    #[test]
+    fn flatpak_and_snap() {
+        let f = parse_flatpak_list(
+            "org.mozilla.firefox\tFirefox\t140.0\tsystem\t280.1 MB\ncom.x.Y\tY\t\tuser\t1.0 GB\n",
+        );
+        assert_eq!(f.len(), 2);
+        assert!(!f[0].user && f[1].user);
+        assert_eq!(f[0].size, Some(280_100_000));
+        let s = parse_snap_list("Name Version Rev\ncore22 2024 1\nspotify 1.2 80\n");
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[1], ("spotify".into(), "1.2".into()));
+    }
+
+    #[test]
+    fn appimage_names() {
+        assert_eq!(
+            appimage_name("/x/LM-Studio-0.3.5-x86_64.AppImage"),
+            "LM Studio"
+        );
+        assert_eq!(appimage_name("Obsidian-1.7.7.AppImage"), "Obsidian");
+        assert_eq!(appimage_name("cursor_v1.2_x64.appimage"), "cursor");
+        assert_eq!(appimage_name("Foo.AppImage"), "Foo");
+    }
+
+    #[test]
+    fn field_codes() {
+        assert_eq!(strip_field_codes("/usr/bin/x %U --y"), "/usr/bin/x --y");
+        assert_eq!(strip_field_codes("echo 100%%"), "echo 100%");
+    }
+
+    fn entry(name: &str, src: Source) -> Entry {
+        Entry {
+            name: name.into(),
+            generic: None,
+            summary: None,
+            icon: None,
+            kind: Kind::App,
+            sources: vec![Origin {
+                source: src,
+                version: None,
+                size: None,
+            }],
+            desktop: None,
+            exec: None,
+            search: name.to_lowercase(),
+        }
+    }
+
+    #[test]
+    fn same_app_two_sources_is_one_entry() {
+        let pac = Source::Pacman {
+            pkg: "firefox".into(),
+            aur: false,
+            version: "1".into(),
+        };
+        let flat = Source::Flatpak {
+            id: "org.mozilla.firefox".into(),
+            user: false,
+        };
+        let v = merge(vec![
+            entry("Firefox", pac.clone()),
+            entry("firefox", flat),
+            // two shortcuts of the same package stay two entries
+            entry("Firefox", pac),
+        ]);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0].labels(), vec!["pacman", "Flatpak"]);
+        assert!(matches(&v[0], "FIRE"));
+        assert!(!matches(&v[0], "fire chrome"));
+    }
+
+    #[test]
+    fn orphan_shortcuts_are_found_conservatively() {
+        let d = std::env::temp_dir().join(format!("np-orphan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let w = |n: &str, body: &str| {
+            let p = d.join(n);
+            std::fs::write(
+                &p,
+                format!("[Desktop Entry]\nType=Application\nName=X\n{body}\n"),
+            )
+            .unwrap();
+            p
+        };
+        let flat: BTreeSet<String> = ["org.ok.App".to_string()].into();
+        let snap: BTreeSet<String> = BTreeSet::new();
+        let r = |p: &Path| orphan_reason(p, Some(&flat), Some(&snap));
+        assert!(r(&w("a.desktop", "Exec=/nope/missing %U")).is_some());
+        assert!(r(&w("b.desktop", "Exec=flatpak run org.gone.App")).is_some());
+        assert!(r(&w("c.desktop", "Exec=flatpak run org.ok.App")).is_none());
+        assert!(r(&w("d.desktop", "Exec=sh -c '/nope/x'")).is_none());
+        assert!(r(&w("e.desktop", "Exec=snap run spotify")).is_some());
+        assert!(r(&w("f.desktop", "Exec=/bin/sh")).is_none());
+        // AppImage renamed by an update: a sibling of the same app keeps the shortcut
+        std::fs::write(d.join("Foo-1.3-x86_64.AppImage"), "").unwrap();
+        let old = d.join("Foo-1.2-x86_64.AppImage");
+        assert!(r(&w("g.desktop", &format!("Exec={}", old.display()))).is_none());
+        assert!(
+            r(&w(
+                "h.desktop",
+                &format!("Exec={}", d.join("Bar-1.AppImage").display())
+            ))
+            .is_some()
+        );
+        // without knowing what Flatpak has, a Flatpak shortcut is never called an orphan
+        assert!(orphan_reason(&d.join("b.desktop"), None, None).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

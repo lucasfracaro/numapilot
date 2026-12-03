@@ -7,6 +7,7 @@ mod checklist;
 mod editor;
 mod gpus;
 mod i18n;
+mod installed;
 mod jobs;
 mod lab;
 mod launch;
@@ -64,6 +65,43 @@ pub(crate) struct Group {
     pub(crate) procs: Vec<(i32, String, f64)>,
 }
 
+/// Menu name of a program by its key ("/usr/bin/code" → "Visual Studio Code"), from the
+/// installed menu entries; read in the background and again every 5 minutes. Keys that two
+/// different menu entries share are left out (the name would be a guess).
+fn menu_name(key: &str) -> Option<String> {
+    type Names = (Option<Instant>, HashMap<String, String>);
+    static NAMES: std::sync::OnceLock<Arc<Mutex<Names>>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| Arc::new(Mutex::new((None, HashMap::new()))));
+    let mut g = names.lock().ok()?;
+    if g.0.is_none_or(|t| t.elapsed() > Duration::from_secs(300)) {
+        g.0 = Some(Instant::now());
+        let names = names.clone();
+        std::thread::spawn(move || {
+            let mut map: HashMap<String, String> = HashMap::new();
+            let mut shared: std::collections::HashSet<String> = Default::default();
+            for a in numapilot::apps::list() {
+                if a.source == "Steam" {
+                    continue;
+                }
+                match map.get(&a.key) {
+                    Some(n) if !n.eq_ignore_ascii_case(&a.name) => {
+                        shared.insert(a.key.clone());
+                    }
+                    Some(_) => {}
+                    None => {
+                        map.insert(a.key.clone(), a.name.clone());
+                    }
+                }
+            }
+            map.retain(|k, _| !shared.contains(k));
+            if let Ok(mut g) = names.lock() {
+                g.1 = map;
+            }
+        });
+    }
+    g.1.get(key).cloned()
+}
+
 fn group_rows(rows: &[Row]) -> Vec<Group> {
     let mut map: BTreeMap<String, Vec<&Row>> = BTreeMap::new();
     for r in rows {
@@ -96,10 +134,13 @@ fn group_rows(rows: &[Row]) -> Vec<Group> {
                     .or_else(|| rs.iter().find(exe).map(|r| r.comm.clone()))
                     .unwrap_or_else(|| rs[0].label.clone())
             } else {
-                rs.iter()
-                    .find(|r| r.pid == main_pid)
-                    .map(|r| r.label.clone())
-                    .unwrap_or_default()
+                // the name in the menu ("Visual Studio Code"), else the program's own
+                menu_name(&key).unwrap_or_else(|| {
+                    rs.iter()
+                        .find(|r| r.pid == main_pid)
+                        .map(|r| r.label.clone())
+                        .unwrap_or_default()
+                })
             };
             let mut nodes: Vec<usize> = rs
                 .iter()
@@ -185,6 +226,7 @@ pub(crate) enum Tab {
     Tests,
     Anr,
     Shortcuts,
+    Installed,
 }
 
 #[derive(Clone, Default)]
@@ -359,6 +401,12 @@ const TABS: &[(Tab, &str, &str, &str)] = &[
         "Shortcuts",
         "Every shortcut numapilot made: saved choices, AI tools and container programs",
     ),
+    (
+        Tab::Installed,
+        "package",
+        "Installed apps",
+        "Everything installed, from every source, by its menu name; removal and system upkeep",
+    ),
 ];
 
 pub(crate) struct App {
@@ -390,6 +438,7 @@ pub(crate) struct App {
     pub(crate) startup: startup::StartupTab,
     /// Services tab.
     pub(crate) services: services::ServicesTab,
+    pub(crate) installed: installed::InstalledTab,
     /// Disk and network: speeds right now and the last minute of each.
     io: numapilot::iostat::IoMonitor,
     pub(crate) disk_rates: Vec<numapilot::iostat::DiskRate>,
@@ -575,6 +624,7 @@ impl App {
             progs: programs::ProgTable::default(),
             startup: startup::StartupTab::default(),
             services: services::ServicesTab::default(),
+            installed: installed::InstalledTab::default(),
             io: Default::default(),
             disk_rates: vec![],
             net_rates: vec![],
@@ -1179,6 +1229,7 @@ impl App {
                 i18n::tr("Programs"),
                 &[
                     Tab::Programs,
+                    Tab::Installed,
                     Tab::Profiles,
                     Tab::Shortcuts,
                     Tab::Startup,
@@ -2065,6 +2116,7 @@ impl App {
                 Tab::Tests => checklist::ui(self, ui),
                 Tab::Anr => anr::ui(self, ui),
                 Tab::Shortcuts => shortcuts::ui(self, ui),
+                Tab::Installed => installed::ui(self, ui),
             });
         let ctx = ui.ctx().clone();
         self.job_window(&ctx);

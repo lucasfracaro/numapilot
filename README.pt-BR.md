@@ -38,6 +38,7 @@ o Mission Center), IA local, jogos e vários PCs num painel só.
 | Área | Destaques |
 |---|---|
 | **Programas** | tabela no estilo de um gerenciador de tarefas (CPU, memória, disco, GPU e memória da GPU por programa, ordenar, buscar), Encerrar/Forçar parada protegidos, e por programa: processador, núcleos, memória, prioridade e placa de vídeo |
+| **Apps instalados** | tudo o que está instalado, de todas as fontes (pacotes, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx, cargo), pelo nome do menu, uma linha por app mesmo com duas fontes, busca, remoção do jeito certo para cada fonte e manutenção do sistema |
 | **Inicialização** | tudo que abre no login e no boot (programas, serviços, restauração de sessão do KDE): ligar, desligar, remover e adicionar (programa, AppImage, script ou comando) |
 | **Serviços** | todos os serviços do systemd com estado e memória: iniciar, parar, reiniciar e ver o log |
 | **Placas de vídeo** | temperaturas, ventoinha (curva ou fixa), limite de potência, clock/voltagem (OverDrive da AMD, curva da NVIDIA), **undervolt automático** com teste de carga, histórico, Resizable BAR, driver NVIDIA |
@@ -192,6 +193,42 @@ acontecer. Por baixo, um cgroup por programa em `numapilot.slice` (criado pelo s
 ficam em `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|rm`).
 
 ![Editor de programa](docs/editor.png)
+
+### Apps instalados
+
+Tudo o que está instalado no PC, pelo nome que aparece no menu ("Visual Studio Code", não `code`
+nem `visual-studio-code-bin`): atalhos do menu de pacotes, AUR, Flatpak, Snap e AppImages, jogos da
+Steam e, dobradas, as ferramentas sem atalho no menu (pacotes instalados de propósito, npm, pipx,
+cargo, programas da comunidade). O mesmo app por duas fontes (pacman e Flatpak) é uma linha só com
+as duas. A busca cobre os nomes nos dois idiomas, descrições, palavras-chave, nomes de pacote e ids;
+filtro por fonte e ordem por tamanho. A lista da última leitura aparece na hora
+(`~/.cache/numapilot/installed.json`) e é atualizada em segundo plano. A aba Programas também mostra
+os programas abertos pelo nome do menu.
+
+- **Remover…**: do jeito certo para a fonte escolhida (como em Inicialização → Desinstalar, mais
+  `snap remove` e a desinstalação da própria Steam), num terminal. Não deixa para pacotes do
+  sistema, o próprio numapilot e "provedores" ainda em uso: `flatpak` com apps Flatpak instalados,
+  `snapd` com snaps, e o único ajudante do AUR (paru/yay) enquanto houver pacotes do AUR.
+- **Manutenção**: trava do pacman esquecida depois de uma queda (**Tirar a trava**, conferindo de
+  novo antes), reinício pendente depois de atualizar o kernel (os módulos do kernel em uso sumiram),
+  pacotes que nada usa mais (`pacman -Rns` no terminal: o pacman lista e pergunta), atualização do
+  Flatpak por instalação (um remoto quebrado não para o resto), atalhos do menu de programas
+  removidos (conservador: Flatpak/Snap desinstalado ou arquivo que sumiu; AppImage renomeado por uma
+  atualização fica) e dados de apps Flatpak desinstalados em `~/.var/app` (pergunta duas vezes). O
+  `numapilot doctor` mostra os mesmos achados. Ideias tiradas do
+  [Linux Toys](https://github.com/psygreg/linuxtoys) (nenhum código copiado); nunca roda
+  `--noconfirm` nem `--overwrite`.
+
+```bash
+numapilot apps                       # apps e jogos (--all: também as ferramentas; --json)
+numapilot apps list navegador        # busca
+numapilot apps show firefox
+numapilot apps remove firefox --source Flatpak
+numapilot apps upkeep                # trava, reinício, pacotes órfãos, atalhos, dados do Flatpak
+numapilot apps upkeep orphans|flatpak|unlock
+numapilot apps orphans --clean       # atalhos do menu de programas removidos
+numapilot apps leftovers --clean     # dados de apps Flatpak desinstalados
+```
 
 ### Inicialização
 
@@ -383,6 +420,7 @@ link PCIe e Resizable BAR.
 | `numapilot pin PID --cpu 1` | move um programa que já está rodando |
 | `numapilot profile list\|set\|rm` | escolhas salvas por programa |
 | `numapilot startup …` / `numapilot services …` | inicialização / serviços |
+| `numapilot apps …` | apps instalados, remoção e manutenção |
 | `numapilot machine mode game\|ai\|quiet\|normal` | modos da máquina |
 | `numapilot undervolt GPU` | undervolt automático |
 | `numapilot boot status\|overdrive on\|gpu-memory N\|cmdline …` | opções de boot |
