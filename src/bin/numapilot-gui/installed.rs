@@ -32,6 +32,8 @@ pub(crate) struct InstalledTab {
     remove: Option<(Entry, usize, bool)>,
     /// Asked to delete the leftover Flatpak data (needs a second click).
     confirm_leftovers: bool,
+    /// Asked to delete the orphan shortcuts.
+    confirm_shortcuts: bool,
     /// Scan again this long after a removal was started in the terminal.
     rescan_at: Option<Instant>,
 }
@@ -50,6 +52,7 @@ impl Default for InstalledTab {
             sort: Sort::Name,
             remove: None,
             confirm_leftovers: false,
+            confirm_shortcuts: false,
             rescan_at: None,
         }
     }
@@ -185,7 +188,13 @@ pub(crate) fn ui(app: &mut App, ui: &mut egui::Ui) {
 
     // filter per source, with counts
     let mut counts: Vec<(&'static str, usize)> = vec![];
-    for e in &entries {
+    // counts of what the lists show (the tools group too, when it is open or searched)
+    let tools_shown = !t.closed[2] || !t.query.trim().is_empty();
+    for e in entries
+        .iter()
+        .filter(|e| e.kind != Kind::Tool || tools_shown)
+        .filter(|e| installed::matches(e, &t.query))
+    {
         for l in e.labels() {
             match counts.iter_mut().find(|c| c.0 == l) {
                 Some(c) => c.1 += 1,
@@ -293,7 +302,13 @@ pub(crate) fn ui(app: &mut App, ui: &mut egui::Ui) {
 fn row(ui: &mut egui::Ui, p: &theme::Pal, e: &Entry, remove: &mut Option<(Entry, usize)>) {
     ui.vertical(|ui| {
         ui.set_max_width(520.0);
-        ui.label(RichText::new(&e.name).strong());
+        let name = if e.name.chars().count() > 48 {
+            format!("{}…", e.name.chars().take(48).collect::<String>())
+        } else {
+            e.name.clone()
+        };
+        ui.label(RichText::new(name).strong())
+            .on_hover_text(&e.name);
         let sub = e.generic.as_deref().or(e.summary.as_deref()).unwrap_or("");
         if !sub.is_empty() {
             let short = if sub.chars().count() > 90 {
@@ -417,14 +432,14 @@ fn upkeep_panel(
         None => crate::i18n::tr("Upkeep: checking…").to_string(),
         Some(0) => crate::i18n::tr("Upkeep: all clean").to_string(),
         Some(n) => crate::tf!(
-            "Upkeep: {n} things to look at",
-            "Manutenção: {n} coisas para ver"
+            "⚠ Upkeep: things to look at ({n})",
+            "⚠ Manutenção: coisas para ver ({n})"
         ),
     };
     egui::CollapsingHeader::new(RichText::new(title).strong())
-        // a new id once the report is in: opens by itself when there is something to see
-        .id_salt(("upkeep", issues.is_some()))
-        .default_open(issues.is_some_and(|n| n > 0))
+        // closed: the title already says how many there are, and the apps come first
+        .id_salt("upkeep")
+        .default_open(false)
         .show(ui, |ui| {
             let Some(r) = t.report.clone() else {
                 ui.spinner();
@@ -502,8 +517,8 @@ fn upkeep_panel(
                             p,
                             false,
                             crate::tf!(
-                                "{} packages nothing uses anymore ({})",
-                                "{} pacotes que nada usa mais ({})",
+                                "Packages nothing uses anymore: {} ({})",
+                                "Pacotes que nada usa mais: {} ({})",
                                 r.orphans.len(),
                                 fmt_size(total)
                             ),
@@ -539,8 +554,8 @@ fn upkeep_panel(
                             p,
                             false,
                             crate::tf!(
-                                "{} menu shortcuts open programs that were removed",
-                                "{} atalhos do menu abrem programas que foram removidos",
+                                "Menu shortcuts of removed programs: {}",
+                                "Atalhos do menu de programas removidos: {}",
                                 r.shortcuts.len()
                             ),
                         );
@@ -550,12 +565,29 @@ fn upkeep_panel(
                             .map(|o| format!("{}: {}", o.name, o.reason))
                             .collect::<Vec<_>>()
                             .join("\n");
-                        if theme::small(ui, crate::i18n::tr("Delete"))
-                            .on_hover_text(list)
-                            .clicked()
-                        {
-                            actions.push(UpkeepAction::CleanShortcuts);
-                        }
+                        ui.horizontal(|ui| {
+                            if t.confirm_shortcuts {
+                                if ui
+                                    .button(
+                                        RichText::new(crate::i18n::tr("Delete the shortcuts"))
+                                            .color(p.err),
+                                    )
+                                    .on_hover_text(&list)
+                                    .clicked()
+                                {
+                                    t.confirm_shortcuts = false;
+                                    actions.push(UpkeepAction::CleanShortcuts);
+                                }
+                                if theme::small(ui, crate::i18n::tr("Cancel")).clicked() {
+                                    t.confirm_shortcuts = false;
+                                }
+                            } else if theme::small(ui, crate::i18n::tr("Delete…"))
+                                .on_hover_text(&list)
+                                .clicked()
+                            {
+                                t.confirm_shortcuts = true;
+                            }
+                        });
                     }
                     ui.end_row();
                     // leftover Flatpak data
@@ -575,8 +607,8 @@ fn upkeep_panel(
                             p,
                             false,
                             crate::tf!(
-                                "{} of data from {} uninstalled Flatpak apps (~/.var/app)",
-                                "{} de dados de {} apps Flatpak desinstalados (~/.var/app)",
+                                "Data of uninstalled Flatpak apps (~/.var/app): {} (apps: {})",
+                                "Dados de apps Flatpak desinstalados (~/.var/app): {} (apps: {})",
                                 fmt_size(total),
                                 r.leftovers.len()
                             ),

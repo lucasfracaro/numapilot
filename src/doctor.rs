@@ -1669,8 +1669,8 @@ pub fn run(cfg: &Config) -> Vec<Check> {
                     crate::i18n::tr("menu shortcuts"),
                     Level::Info,
                     crate::tf!(
-                        "{} shortcuts open programs that were removed: {}",
-                        "{} atalhos abrem programas que foram removidos: {}",
+                        "menu shortcuts of removed programs ({}): {}",
+                        "atalhos do menu de programas removidos ({}): {}",
                         orphans.len(),
                         orphans
                             .iter()
@@ -1691,8 +1691,8 @@ pub fn run(cfg: &Config) -> Vec<Check> {
                     crate::i18n::tr("Flatpak data"),
                     Level::Info,
                     crate::tf!(
-                        "{} of data from {} uninstalled Flatpak apps in ~/.var/app",
-                        "{} de dados de {} apps Flatpak desinstalados em ~/.var/app",
+                        "data of uninstalled Flatpak apps in ~/.var/app: {} (apps: {})",
+                        "dados de apps Flatpak desinstalados em ~/.var/app: {} (apps: {})",
                         crate::installed::fmt_size(total),
                         left.len()
                     ),

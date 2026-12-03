@@ -5748,8 +5748,8 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
                 line(
                     false,
                     numapilot::tf!(
-                        "{} packages nothing uses anymore ({}): numapilot apps upkeep orphans",
-                        "{} pacotes que nada usa mais ({}): numapilot apps upkeep orphans",
+                        "packages nothing uses anymore: {} ({}): numapilot apps upkeep orphans",
+                        "pacotes que nada usa mais: {} ({}): numapilot apps upkeep orphans",
                         r.orphans.len(),
                         fmt_size(total)
                     ),
@@ -5766,18 +5766,18 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
             line(
                 r.shortcuts.is_empty(),
                 numapilot::tf!(
-                    "{} menu shortcuts of removed programs (numapilot apps orphans)",
-                    "{} atalhos do menu de programas removidos (numapilot apps orphans)",
+                    "menu shortcuts of removed programs: {} (numapilot apps orphans)",
+                    "atalhos do menu de programas removidos: {} (numapilot apps orphans)",
                     r.shortcuts.len()
                 ),
             );
             line(
                 r.leftovers.is_empty(),
                 numapilot::tf!(
-                    "{} data folders of uninstalled Flatpak apps, {} (numapilot apps leftovers)",
-                    "{} pastas de dados de apps Flatpak desinstalados, {} (numapilot apps leftovers)",
-                    r.leftovers.len(),
-                    fmt_size(r.leftovers.iter().map(|l| l.size).sum())
+                    "data of uninstalled Flatpak apps: {} (apps: {}) (numapilot apps leftovers)",
+                    "dados de apps Flatpak desinstalados: {} (apps: {}) (numapilot apps leftovers)",
+                    fmt_size(r.leftovers.iter().map(|l| l.size).sum()),
+                    r.leftovers.len()
                 ),
             );
             if r.has_flatpak {

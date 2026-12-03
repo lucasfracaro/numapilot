@@ -402,6 +402,29 @@ pub fn appimage_name(file: &str) -> String {
     words.join(" ")
 }
 
+/// Menu name without the packaging suffixes that launchers such as EmuDeck add
+/// ("RPCS3 AppImage", "Ryujinx Binary").
+pub fn display_name(name: &str) -> String {
+    let mut n = name.trim().to_string();
+    for suffix in [" AppImage", " Binary", " (AppImage)"] {
+        if n.len() > suffix.len() && n.to_lowercase().ends_with(&suffix.to_lowercase()) {
+            n.truncate(n.len() - suffix.len());
+        }
+    }
+    n.trim().to_string()
+}
+
+/// Name for matching the same app across shortcuts and files: lowercase letters and digits,
+/// without "AppImage", "Qt" and the like ("PCSX2 Qt" = "pcsx2-v2.2.0.AppImage").
+pub fn match_name(name: &str) -> String {
+    let n = display_name(name).to_lowercase();
+    let words: Vec<&str> = n
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty() && !matches!(*w, "qt" | "appimage" | "binary" | "emu"))
+        .collect();
+    words.concat()
+}
+
 /// Field in the system language (Key[pt_BR], Key[pt]) or the plain one.
 fn local_field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     let lang = std::env::var("LC_MESSAGES")
@@ -506,6 +529,16 @@ fn read_desktops() -> Vec<Desk> {
             if d("X-Numapilot") == Some("true") && d("X-Numapilot-Exec").is_none() {
                 continue;
             }
+            // numapilot's container and AI launchers ("numapilot-gui --open box-x")
+            if d("X-Numapilot-Exec").is_none()
+                && d("Exec").is_some_and(|e| {
+                    let first = e.split_whitespace().next().unwrap_or("");
+                    crate::util::basename(first.trim_matches('"')).starts_with("numapilot")
+                        && e.contains("--open")
+                })
+            {
+                continue;
+            }
             let Some(exec) = d("X-Numapilot-Exec").or_else(|| d("Exec")) else {
                 continue;
             };
@@ -537,7 +570,13 @@ fn read_desktops() -> Vec<Desk> {
                         crate::origin::which(&p.to_string_lossy()).unwrap_or_else(|| h.join(p))
                     }
                 });
-            let name = local_field(&t, "Name").unwrap_or(&stem).to_string();
+            let raw = local_field(&t, "Name").unwrap_or(&stem);
+            // AppImage tools write the app's real name apart ("lichii" → "Lichii")
+            let raw = match d("X-AppImage-Name").filter(|n| !n.is_empty()) {
+                Some(n) if !raw.chars().any(char::is_uppercase) => n,
+                _ => raw,
+            };
+            let name = display_name(raw);
             v.push(Desk {
                 file: p.clone(),
                 generic: local_field(&t, "GenericName")
@@ -637,10 +676,11 @@ fn source_of_file(real: &Path, h: &Path) -> Source {
 pub fn merge(entries: Vec<Entry>) -> Vec<Entry> {
     let mut out: Vec<Entry> = vec![];
     for e in entries {
-        let key = e.name.to_lowercase();
+        let key = match_name(&e.name);
         if let Some(prev) = out.iter_mut().find(|p| {
             p.kind == e.kind
-                && p.name.to_lowercase() == key
+                && !key.is_empty()
+                && match_name(&p.name) == key
                 && e.sources.iter().all(|s| {
                     p.sources.iter().all(|ps| {
                         std::mem::discriminant(&ps.source) != std::mem::discriminant(&s.source)
@@ -851,6 +891,32 @@ pub fn scan() -> Snapshot {
         }
         let file = p.to_string_lossy().to_string();
         let name = appimage_name(&file);
+        // started by a menu shortcut through a launcher script (EmuDeck): the same app
+        let key = match_name(&name);
+        let origin = Origin {
+            source: Source::Manual {
+                paths: vec![p.clone()],
+                root: false,
+            },
+            version: None,
+            size: file_size(&p),
+        };
+        if !key.is_empty()
+            && let Some(e) = entries.iter_mut().find(|e| {
+                e.kind == Kind::App
+                    && match_name(&e.name) == key
+                    && e.sources.iter().all(|o| o.source != origin.source)
+            })
+        {
+            if matches!(e.sources.as_slice(), [o] if matches!(o.source, Source::Manual { .. } | Source::Unknown))
+            {
+                // the shortcut's own "source" was the launcher script: the AppImage is the app
+                e.sources = vec![origin];
+            } else {
+                e.sources.push(origin);
+            }
+            continue;
+        }
         entries.push(Entry {
             search: search_blob(&[&name, crate::util::basename(&file), "appimage"]),
             name,
@@ -1396,6 +1462,19 @@ mod tests {
         assert_eq!(appimage_name("Obsidian-1.7.7.AppImage"), "Obsidian");
         assert_eq!(appimage_name("cursor_v1.2_x64.appimage"), "cursor");
         assert_eq!(appimage_name("Foo.AppImage"), "Foo");
+    }
+
+    #[test]
+    fn launcher_names() {
+        assert_eq!(display_name("RPCS3 AppImage"), "RPCS3");
+        assert_eq!(display_name("Ryujinx Binary"), "Ryujinx");
+        assert_eq!(display_name("AppImage"), "AppImage");
+        assert_eq!(
+            match_name("PCSX2 Qt"),
+            match_name(&appimage_name("pcsx2-v2.2.0-linux.AppImage"))
+        );
+        assert_eq!(match_name("ES-DE AppImage"), match_name("ES DE"));
+        assert_ne!(match_name("Cemu"), match_name("Cemu (Proton)"));
     }
 
     #[test]

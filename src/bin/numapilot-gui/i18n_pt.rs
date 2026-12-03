@@ -2787,4 +2787,5 @@ pub const PT: &[(&str, &str)] = &[
         "Only this source is removed: the other copies stay installed.",
         "Só esta fonte é removida: as outras cópias continuam instaladas.",
     ),
+    ("Delete the shortcuts", "Apagar os atalhos"),
 ];
