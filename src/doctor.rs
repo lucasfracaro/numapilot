@@ -1669,8 +1669,8 @@ pub fn run(cfg: &Config) -> Vec<Check> {
                     crate::i18n::tr("menu shortcuts"),
                     Level::Info,
                     crate::tf!(
-                        "menu shortcuts of removed programs ({}): {}",
-                        "atalhos do menu de programas removidos ({}): {}",
+                        "they open removed programs ({}): {}",
+                        "abrem programas removidos ({}): {}",
                         orphans.len(),
                         orphans
                             .iter()

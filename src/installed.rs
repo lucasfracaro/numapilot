@@ -526,9 +526,6 @@ fn read_desktops() -> Vec<Desk> {
                 continue;
             }
             // numapilot's own launchers (saved choices, AI tools, containers): Shortcuts tab
-            if d("X-Numapilot") == Some("true") && d("X-Numapilot-Exec").is_none() {
-                continue;
-            }
             // numapilot's container and AI launchers ("numapilot-gui --open box-x")
             if d("X-Numapilot-Exec").is_none()
                 && d("Exec").is_some_and(|e| {
