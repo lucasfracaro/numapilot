@@ -406,12 +406,27 @@ pub fn appimage_name(file: &str) -> String {
 /// ("RPCS3 AppImage", "Ryujinx Binary").
 pub fn display_name(name: &str) -> String {
     let mut n = name.trim().to_string();
-    for suffix in [" AppImage", " Binary", " (AppImage)"] {
+    for suffix in [" AppImage", " Binary", " (AppImage)", " (numapilot)"] {
         if n.len() > suffix.len() && n.to_lowercase().ends_with(&suffix.to_lowercase()) {
             n.truncate(n.len() - suffix.len());
         }
     }
     n.trim().to_string()
+}
+
+/// How much a name looks like a product name: capitals and spaces, no underscores.
+fn name_score(n: &str) -> i32 {
+    let mut sc = 0;
+    if n.chars().next().is_some_and(char::is_uppercase) {
+        sc += 2;
+    }
+    if n.contains(' ') {
+        sc += 1;
+    }
+    if n.contains('_') || n.contains('(') {
+        sc -= 2;
+    }
+    sc
 }
 
 /// Name for matching the same app across shortcuts and files: lowercase letters and digits,
@@ -673,6 +688,23 @@ fn source_of_file(real: &Path, h: &Path) -> Source {
 pub fn merge(entries: Vec<Entry>) -> Vec<Entry> {
     let mut out: Vec<Entry> = vec![];
     for e in entries {
+        // several shortcuts of the same AppImage or file (one made by numapilot, one by the
+        // app itself...): one entry, under the best-looking name
+        if let [one] = e.sources.as_slice()
+            && matches!(one.source, Source::Manual { .. })
+            && let Some(prev) = out
+                .iter_mut()
+                .find(|p| p.kind == e.kind && p.sources.iter().any(|o| o.source == one.source))
+        {
+            if name_score(&e.name) > name_score(&prev.name) {
+                prev.name = e.name.clone();
+            }
+            prev.search = format!("{}\n{}", prev.search, e.search);
+            if prev.summary.is_none() {
+                prev.summary = e.summary;
+            }
+            continue;
+        }
         let key = match_name(&e.name);
         if let Some(prev) = out.iter_mut().find(|p| {
             p.kind == e.kind
@@ -1459,6 +1491,25 @@ mod tests {
         assert_eq!(appimage_name("Obsidian-1.7.7.AppImage"), "Obsidian");
         assert_eq!(appimage_name("cursor_v1.2_x64.appimage"), "cursor");
         assert_eq!(appimage_name("Foo.AppImage"), "Foo");
+    }
+
+    #[test]
+    fn shortcuts_of_the_same_file_are_one_entry() {
+        let f = || Source::Manual {
+            paths: vec![PathBuf::from("/h/AppImages/longshot_launcher.appimage")],
+            root: false,
+        };
+        let v = merge(vec![
+            entry("longshot_launcher", f()),
+            entry("Longshot Launcher", f()),
+            entry("Longshot", f()),
+        ]);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].name, "Longshot Launcher");
+        assert_eq!(
+            display_name("longshot_launcher (numapilot)"),
+            "longshot_launcher"
+        );
     }
 
     #[test]
