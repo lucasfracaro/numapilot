@@ -242,6 +242,31 @@ enum Cmd {
         #[arg(long = "delay", alias = "atraso", default_value_t = 0)]
         delay: u32,
     },
+    /// Installed apps from every source (packages, AUR, Flatpak, Snap, AppImage, Steam, npm,
+    /// pipx, cargo): list [SEARCH] | show NAME | remove NAME | orphans | leftovers | upkeep
+    /// [flatpak|orphans|unlock]
+    Apps {
+        action: Option<String>,
+        args: Vec<String>,
+        /// list: also the tools with no menu entry (command line, libraries)
+        #[arg(long)]
+        all: bool,
+        /// list: JSON output
+        #[arg(long)]
+        json: bool,
+        /// remove: which source, when there is more than one (pacman, AUR, Flatpak...)
+        #[arg(long)]
+        source: Option<String>,
+        /// remove: also delete the program's settings and data
+        #[arg(long)]
+        config: bool,
+        /// orphans/leftovers: delete them
+        #[arg(long)]
+        clean: bool,
+        /// do not ask
+        #[arg(long = "yes", alias = "sim")]
+        yes: bool,
+    },
     /// Laptop with NVIDIA: what starts with the system on the integrated GPU: status | igpu |
     /// normal
     Autostart {
@@ -2007,6 +2032,27 @@ fn real_main() -> Result<()> {
             println!("{}: {}", s.unit, verb.text().to_lowercase());
             Ok(())
         }
+        Cmd::Apps {
+            action,
+            args,
+            all,
+            json,
+            source,
+            config,
+            clean,
+            yes,
+        } => cmd_apps(
+            action.as_deref().unwrap_or("list"),
+            &args,
+            AppsOpts {
+                all,
+                json,
+                source,
+                config,
+                clean,
+                yes,
+            },
+        ),
         Cmd::Startup {
             action,
             args,
@@ -5362,5 +5408,394 @@ fn cmd_lsfg(action: &str) -> Result<()> {
             "unknown action: {other} (status | install | healthcheck | config)",
             "ação desconhecida: {other} (status | install | healthcheck | config)"
         )),
+    }
+}
+
+struct AppsOpts {
+    all: bool,
+    json: bool,
+    source: Option<String>,
+    config: bool,
+    clean: bool,
+    yes: bool,
+}
+
+fn confirm(yes: bool) -> Result<bool> {
+    if yes {
+        return Ok(true);
+    }
+    print!(
+        "{}",
+        numapilot::tf!("Continue? [y/N] ", "Continuar? [s/N] ")
+    );
+    use std::io::Write;
+    std::io::stdout().flush()?;
+    let mut a = String::new();
+    std::io::stdin().read_line(&mut a)?;
+    let ok = ["s", "y"].contains(&a.trim().to_lowercase().as_str());
+    if !ok {
+        println!("{}", numapilot::tf!("Nothing done.", "Nada feito."));
+    }
+    Ok(ok)
+}
+
+fn run_script(script: &str) -> Result<()> {
+    let st = std::process::Command::new("sh")
+        .args(["-c", script])
+        .status()?;
+    if !st.success() {
+        bail!(
+            "{}",
+            numapilot::tf!("finished with an error ({st})", "terminou com erro ({st})")
+        );
+    }
+    Ok(())
+}
+
+fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
+    use numapilot::installed::{self, Kind, fmt_size};
+    use numapilot::upkeep;
+    let query = args.join(" ");
+    match action {
+        "list" | "search" | "ls" => {
+            let snap = installed::scan();
+            let list: Vec<&installed::Entry> = snap
+                .entries
+                .iter()
+                .filter(|e| o.all || e.kind != Kind::Tool)
+                .filter(|e| installed::matches(e, &query))
+                .collect();
+            if o.json {
+                println!("{}", serde_json::to_string_pretty(&list)?);
+                return Ok(());
+            }
+            let mut kind = None;
+            for e in &list {
+                if kind != Some(e.kind) {
+                    kind = Some(e.kind);
+                    println!(
+                        "\n{}",
+                        match e.kind {
+                            Kind::App => numapilot::i18n::tr("== Apps"),
+                            Kind::Game => numapilot::i18n::tr("== Games"),
+                            Kind::Tool => numapilot::i18n::tr("== Tools and packages"),
+                        }
+                    );
+                }
+                println!(
+                    "{:<38} {:<18} {:>8}  {}",
+                    e.name,
+                    e.labels().join("+"),
+                    e.size().map(fmt_size).unwrap_or_default(),
+                    e.generic.as_deref().or(e.summary.as_deref()).unwrap_or("")
+                );
+            }
+            println!(
+                "\n{}",
+                numapilot::tf!(
+                    "{} found{}",
+                    "{} encontrados{}",
+                    list.len(),
+                    if o.all {
+                        String::new()
+                    } else {
+                        numapilot::i18n::tr(" (--all also shows the tools with no menu entry)")
+                            .to_string()
+                    }
+                )
+            );
+            Ok(())
+        }
+        "show" | "remove" | "uninstall" => {
+            let snap = installed::scan();
+            let exact: Vec<&installed::Entry> = snap
+                .entries
+                .iter()
+                .filter(|e| e.name.eq_ignore_ascii_case(query.trim()))
+                .collect();
+            let found: Vec<&installed::Entry> = if exact.is_empty() {
+                snap.entries
+                    .iter()
+                    .filter(|e| installed::matches(e, &query))
+                    .collect()
+            } else {
+                exact
+            };
+            let e = match found.as_slice() {
+                [e] => *e,
+                [] => bail!(
+                    "{}",
+                    numapilot::tf!(
+                        "nothing installed matches \"{query}\" (see numapilot apps list --all)",
+                        "nada instalado bate com \"{query}\" (veja numapilot apps list --all)"
+                    )
+                ),
+                many => {
+                    for e in many.iter().take(20) {
+                        eprintln!("  {} ({})", e.name, e.labels().join("+"));
+                    }
+                    bail!(
+                        "{}",
+                        numapilot::tf!(
+                            "{} match: write the whole name",
+                            "{} batem: escreva o nome inteiro",
+                            many.len()
+                        )
+                    )
+                }
+            };
+            println!("{}", e.name);
+            if let Some(g) = &e.generic {
+                println!("  {g}");
+            }
+            if let Some(s) = &e.summary {
+                println!("  {s}");
+            }
+            for src in &e.sources {
+                println!(
+                    "  {}: {}{}",
+                    installed::label(&src.source),
+                    src.source.text(),
+                    src.size
+                        .map(|s| format!(" · {}", fmt_size(s)))
+                        .unwrap_or_default()
+                );
+            }
+            if let Some(d) = &e.desktop {
+                println!("  {}", d.display());
+            }
+            if action == "show" {
+                return Ok(());
+            }
+            let src = match (&o.source, e.sources.as_slice()) {
+                (None, [one]) => one,
+                (Some(want), list) => list
+                    .iter()
+                    .find(|s| installed::label(&s.source).eq_ignore_ascii_case(want))
+                    .ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "{}",
+                            numapilot::tf!(
+                                "it is not installed from {want}",
+                                "não está instalado pelo {want}"
+                            )
+                        )
+                    })?,
+                (None, _) => bail!(
+                    "{}",
+                    numapilot::tf!(
+                        "installed from more than one source: choose one with --source",
+                        "instalado por mais de uma fonte: escolha uma com --source"
+                    )
+                ),
+            };
+            let t = installed::trace_of(e, src);
+            let plan = numapilot::origin::uninstall_plan(&t, None, o.config);
+            if let Some(why) = plan.blocked {
+                bail!(
+                    "{}",
+                    numapilot::tf!(
+                        "cannot be uninstalled: {why}",
+                        "não dá para desinstalar: {why}"
+                    )
+                );
+            }
+            println!("{}", numapilot::tf!("\nIt will run:", "\nVai fazer:"));
+            for s in &plan.steps {
+                println!("  - {s}");
+            }
+            if !confirm(o.yes)? {
+                return Ok(());
+            }
+            numapilot::log::info(&format!(
+                "apps remove {} ({}): {}",
+                e.name,
+                src.source.text(),
+                plan.steps.join(" | ")
+            ));
+            run_script(&plan.script)
+        }
+        "orphans" => {
+            let list = installed::orphan_shortcuts();
+            if list.is_empty() {
+                println!(
+                    "{}",
+                    numapilot::i18n::tr("No menu shortcut points to a removed program.")
+                );
+                return Ok(());
+            }
+            for x in &list {
+                println!("  {} ({}): {}", x.name, x.file.display(), x.reason);
+            }
+            if !o.clean {
+                println!(
+                    "{}",
+                    numapilot::i18n::tr("To delete them: numapilot apps orphans --clean")
+                );
+                return Ok(());
+            }
+            if !confirm(o.yes)? {
+                return Ok(());
+            }
+            let n = installed::clean_orphans(&list).map_err(anyhow::Error::msg)?;
+            println!(
+                "{}",
+                numapilot::tf!("{n} shortcuts removed.", "{n} atalhos removidos.")
+            );
+            Ok(())
+        }
+        "leftovers" => {
+            let list = installed::flatpak_leftovers();
+            if list.is_empty() {
+                println!(
+                    "{}",
+                    numapilot::i18n::tr("No data left over from uninstalled Flatpak apps.")
+                );
+                return Ok(());
+            }
+            let total: u64 = list.iter().map(|l| l.size).sum();
+            for l in &list {
+                println!("  {:>8}  {}", fmt_size(l.size), l.dir.display());
+            }
+            println!(
+                "{}",
+                numapilot::tf!("  total: {}", "  total: {}", fmt_size(total))
+            );
+            if !o.clean {
+                println!(
+                    "{}",
+                    numapilot::i18n::tr("To delete them: numapilot apps leftovers --clean")
+                );
+                return Ok(());
+            }
+            if !confirm(o.yes)? {
+                return Ok(());
+            }
+            let ids: Vec<String> = list.into_iter().map(|l| l.id).collect();
+            let n = installed::remove_leftovers(&ids).map_err(anyhow::Error::msg)?;
+            println!(
+                "{}",
+                numapilot::tf!("{n} folders removed.", "{n} pastas removidas.")
+            );
+            Ok(())
+        }
+        "upkeep" | "maintenance" => {
+            match args.first().map(String::as_str) {
+                Some("flatpak") => return run_script(&upkeep::flatpak_update_script()),
+                Some("orphans") => {
+                    let pkgs: Vec<String> =
+                        upkeep::orphan_packages().into_iter().map(|p| p.0).collect();
+                    if pkgs.is_empty() {
+                        println!("{}", numapilot::i18n::tr("No package left without a use."));
+                        return Ok(());
+                    }
+                    return run_script(&upkeep::remove_orphans_script(&pkgs));
+                }
+                Some("unlock") => {
+                    if upkeep::pacman_lock() != upkeep::Lock::Stale {
+                        bail!(
+                            "{}",
+                            numapilot::i18n::tr("the pacman lock is not stale: nothing to do")
+                        );
+                    }
+                    return run_script(&upkeep::unlock_script());
+                }
+                Some(x) => bail!(
+                    "{}",
+                    numapilot::tf!(
+                        "unknown: {x} (flatpak | orphans | unlock)",
+                        "desconhecido: {x} (flatpak | orphans | unlock)"
+                    )
+                ),
+                None => {}
+            }
+            let r = upkeep::report();
+            let line = |ok: bool, text: String| {
+                println!("  [{}] {text}", if ok { "ok" } else { "!!" });
+            };
+            match r.lock.unwrap_or(upkeep::Lock::Free) {
+                upkeep::Lock::Free => line(true, numapilot::i18n::tr("pacman is free").into()),
+                upkeep::Lock::Busy(p) => line(
+                    true,
+                    numapilot::tf!(
+                        "pacman in use by {p} right now",
+                        "pacman em uso agora pelo {p}"
+                    ),
+                ),
+                upkeep::Lock::Stale => line(
+                    false,
+                    numapilot::tf!(
+                        "pacman lock left behind ({}): numapilot apps upkeep unlock",
+                        "trava do pacman esquecida ({}): numapilot apps upkeep unlock",
+                        upkeep::PACMAN_LOCK
+                    ),
+                ),
+            }
+            match &r.reboot {
+                Some(why) => line(
+                    false,
+                    numapilot::tf!("reboot pending: {why}", "reinício pendente: {why}"),
+                ),
+                None => line(true, numapilot::i18n::tr("no reboot pending").into()),
+            }
+            if r.orphans.is_empty() {
+                line(
+                    true,
+                    numapilot::i18n::tr("no package left without a use").into(),
+                );
+            } else {
+                let total: u64 = r.orphans.iter().map(|p| p.1).sum();
+                line(
+                    false,
+                    numapilot::tf!(
+                        "packages nothing uses anymore: {} ({}): numapilot apps upkeep orphans",
+                        "pacotes que nada usa mais: {} ({}): numapilot apps upkeep orphans",
+                        r.orphans.len(),
+                        fmt_size(total)
+                    ),
+                );
+                println!(
+                    "      {}",
+                    r.orphans
+                        .iter()
+                        .map(|p| p.0.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                );
+            }
+            line(
+                r.shortcuts.is_empty(),
+                numapilot::tf!(
+                    "menu shortcuts of removed programs: {} (numapilot apps orphans)",
+                    "atalhos do menu de programas removidos: {} (numapilot apps orphans)",
+                    r.shortcuts.len()
+                ),
+            );
+            line(
+                r.leftovers.is_empty(),
+                numapilot::tf!(
+                    "data of uninstalled Flatpak apps: {} (apps: {}) (numapilot apps leftovers)",
+                    "dados de apps Flatpak desinstalados: {} (apps: {}) (numapilot apps leftovers)",
+                    fmt_size(r.leftovers.iter().map(|l| l.size).sum()),
+                    r.leftovers.len()
+                ),
+            );
+            if r.has_flatpak {
+                println!(
+                    "  {}",
+                    numapilot::i18n::tr(
+                        "Update Flatpak (each installation on its own): numapilot apps upkeep flatpak"
+                    )
+                );
+            }
+            Ok(())
+        }
+        x => bail!(
+            "{}",
+            numapilot::tf!(
+                "unknown action: {x} (list | show | remove | orphans | leftovers | upkeep)",
+                "ação desconhecida: {x} (list | show | remove | orphans | leftovers | upkeep)"
+            )
+        ),
     }
 }

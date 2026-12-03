@@ -1631,6 +1631,78 @@ pub fn run(cfg: &Config) -> Vec<Check> {
             )),
         );
     }
+    // ---- installed apps and upkeep ----
+    {
+        let area = crate::i18n::tr("Apps and upkeep");
+        match crate::upkeep::pacman_lock() {
+            crate::upkeep::Lock::Stale => add(
+                area,
+                crate::i18n::tr("pacman lock"),
+                Level::Warn,
+                crate::tf!(
+                    "{} is there but no package manager is running: installs and updates fail",
+                    "{} existe mas nenhum gerenciador de pacotes está rodando: instalar e atualizar falham",
+                    crate::upkeep::PACMAN_LOCK
+                ),
+                Some(crate::i18n::tr(
+                    "Installed apps → Upkeep → \"Remove the lock\" (or numapilot apps upkeep unlock)",
+                )),
+            ),
+            crate::upkeep::Lock::Busy(_) | crate::upkeep::Lock::Free => {}
+        }
+        if let Some(why) = crate::upkeep::reboot_pending() {
+            add(
+                area,
+                crate::i18n::tr("reboot"),
+                Level::Info,
+                why,
+                Some(crate::i18n::tr(
+                    "Reboot when you can: new USB devices and file systems may not load until then",
+                )),
+            );
+        }
+        if unsafe { libc::geteuid() } != 0 {
+            let orphans = crate::installed::orphan_shortcuts();
+            if !orphans.is_empty() {
+                add(
+                    area,
+                    crate::i18n::tr("menu shortcuts"),
+                    Level::Info,
+                    crate::tf!(
+                        "they open removed programs ({}): {}",
+                        "abrem programas removidos ({}): {}",
+                        orphans.len(),
+                        orphans
+                            .iter()
+                            .map(|o| o.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    Some(crate::i18n::tr(
+                        "Installed apps → Upkeep (or numapilot apps orphans --clean)",
+                    )),
+                );
+            }
+            let left = crate::installed::flatpak_leftovers();
+            let total: u64 = left.iter().map(|l| l.size).sum();
+            if total >= 50 * 1048576 {
+                add(
+                    area,
+                    crate::i18n::tr("Flatpak data"),
+                    Level::Info,
+                    crate::tf!(
+                        "data of uninstalled Flatpak apps in ~/.var/app: {} (apps: {})",
+                        "dados de apps Flatpak desinstalados em ~/.var/app: {} (apps: {})",
+                        crate::installed::fmt_size(total),
+                        left.len()
+                    ),
+                    Some(crate::i18n::tr(
+                        "Installed apps → Upkeep (or numapilot apps leftovers --clean)",
+                    )),
+                );
+            }
+        }
+    }
     v
 }
 

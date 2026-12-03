@@ -42,6 +42,7 @@ The screenshots below were taken in Portuguese.
 | Area | Highlights |
 |---|---|
 | **Programs** | task-manager-style table (CPU, memory, disk, GPU and GPU memory per program, sort, search), protected End/Force stop, and per program: processor, cores, memory, priority and graphics card |
+| **Installed apps** | everything installed from every source (packages, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx, cargo) under its menu name, one row per app even with two sources, search, removal the right way for each source, and system upkeep |
 | **Startup** | everything that starts at login and at boot (programs, services, KDE session restore): turn on, turn off, remove and add (program, AppImage, script or command) |
 | **Services** | every systemd service with state and memory: start, stop, restart and read the log |
 | **Graphics cards** | temperatures, fan (curve or fixed), power limit, clock/voltage (AMD OverDrive, NVIDIA curve), **automatic undervolt** with a load test, history, Resizable BAR, NVIDIA driver |
@@ -195,6 +196,41 @@ will happen. Underneath, one cgroup per program in `numapilot.slice` (created by
 choices live in `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|rm`).
 
 ![Program editor](docs/editor.png)
+
+### Installed apps
+
+Everything installed on the PC, under the name shown in the menu ("Visual Studio Code", not
+`code` or `visual-studio-code-bin`): menu entries of packages, AUR, Flatpak, Snap and AppImages,
+Steam games, and, collapsed, the tools with no menu entry (packages installed on purpose, npm,
+pipx, cargo, community programs). The same app from two sources (pacman and Flatpak) is one row
+with both. The search covers names in both languages, descriptions, keywords, package names and
+ids; a filter per source and sorting by size. The list from the last scan shows up at once
+(`~/.cache/numapilot/installed.json`) and is refreshed in the background. The Programs tab also
+shows running programs by their menu name.
+
+- **Remove…**: the right way for the chosen source (as in Startup → Uninstall, plus `snap remove`
+  and Steam's own uninstall), in a terminal. It refuses system packages, numapilot itself and
+  "providers" still in use: `flatpak` with Flatpak apps installed, `snapd` with snaps, and the only
+  AUR helper (paru/yay) while there are AUR packages.
+- **Upkeep**: a pacman lock left behind by a crash (**Remove the lock**, checked again before),
+  a pending reboot after a kernel update (the running kernel's modules are gone), packages nothing
+  uses anymore (`pacman -Rns` in a terminal: pacman lists them and asks), Flatpak updates per
+  installation (one broken remote does not stop the rest), menu shortcuts of removed programs
+  (conservative: Flatpak/Snap uninstalled or a missing file; an AppImage renamed by an update is
+  kept) and data of uninstalled Flatpak apps in `~/.var/app` (asks twice). `numapilot doctor` shows
+  the same findings. Ideas taken from [Linux Toys](https://github.com/psygreg/linuxtoys) (no code
+  copied); it never runs `--noconfirm` or `--overwrite`.
+
+```bash
+numapilot apps                       # apps and games (--all: also the tools; --json)
+numapilot apps list browser          # search
+numapilot apps show firefox
+numapilot apps remove firefox --source Flatpak
+numapilot apps upkeep                # lock, reboot, orphan packages, shortcuts, Flatpak data
+numapilot apps upkeep orphans|flatpak|unlock
+numapilot apps orphans --clean       # menu shortcuts of removed programs
+numapilot apps leftovers --clean     # data of uninstalled Flatpak apps
+```
 
 ### Startup
 
@@ -393,6 +429,7 @@ and Resizable BAR.
 | `numapilot pin PID --cpu 1` | moves a program that is already running |
 | `numapilot profile list\|set\|rm` | saved choices per program |
 | `numapilot startup …` / `numapilot services …` | startup / services |
+| `numapilot apps …` | installed apps, removal and upkeep |
 | `numapilot machine mode game\|ai\|quiet\|normal` | machine modes (game, AI, quiet, normal) |
 | `numapilot turbo` / `numapilot bench-cores` | turbo table and awake cores / cache latency per core |
 | `numapilot undervolt GPU` | automatic undervolt |

@@ -299,6 +299,22 @@ pub fn installed_games() -> Vec<(String, String)> {
     v
 }
 
+/// Size on disk of an installed game (SizeOnDisk of its appmanifest).
+pub fn game_size(appid: &str) -> Option<u64> {
+    for lib in libraries() {
+        if let Ok(s) = std::fs::read_to_string(lib.join(format!("appmanifest_{appid}.acf"))) {
+            let m = parse(&s);
+            return m
+                .get("AppState")?
+                .str("SizeOnDisk")?
+                .parse::<u64>()
+                .ok()
+                .filter(|s| *s > 0);
+        }
+    }
+    None
+}
+
 pub fn find_localconfigs() -> Vec<PathBuf> {
     let mut v = Vec::new();
     for r in roots() {

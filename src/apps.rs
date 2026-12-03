@@ -24,7 +24,7 @@ fn home() -> PathBuf {
 }
 
 /// Value of a key in the [Desktop Entry] group.
-fn dget<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+pub(crate) fn dget<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     let mut main = false;
     for l in text.lines() {
         let l = l.trim();
@@ -43,7 +43,7 @@ fn dget<'a>(text: &'a str, key: &str) -> Option<&'a str> {
 }
 
 /// Name in the system language (Name[pt_BR], Name[pt]) or the plain Name.
-fn local_name<'a>(text: &'a str) -> Option<&'a str> {
+pub(crate) fn local_name<'a>(text: &'a str) -> Option<&'a str> {
     let lang = std::env::var("LANG").unwrap_or_default();
     let full = lang.split('.').next().unwrap_or("");
     let short = full.split('_').next().unwrap_or("");

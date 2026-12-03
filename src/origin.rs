@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Source {
     /// pacman package (`aur` = did not come from an official repository).
     Pacman {
@@ -25,6 +25,13 @@ pub enum Source {
     },
     Cargo {
         krate: String,
+    },
+    Snap {
+        name: String,
+    },
+    /// Steam game (removed through Steam itself).
+    Steam {
+        appid: String,
     },
     /// Community program downloaded by numapilot (git).
     Numapilot {
@@ -72,6 +79,8 @@ impl Source {
             }
             Source::Pipx { pkg } => format!("pipx: {pkg}"),
             Source::Cargo { krate } => format!("cargo install: {krate}"),
+            Source::Snap { name } => format!("Snap {name}"),
+            Source::Steam { appid } => crate::tf!("Steam game {appid}", "jogo da Steam {appid}"),
             Source::Numapilot { dir } => crate::tf!(
                 "community program downloaded by numapilot ({})",
                 "programa da comunidade baixado pelo numapilot ({})",
@@ -206,7 +215,7 @@ pub fn program_of(exec: &str) -> Option<(String, String)> {
     None
 }
 
-fn which(prog: &str) -> Option<PathBuf> {
+pub(crate) fn which(prog: &str) -> Option<PathBuf> {
     if prog.contains('/') {
         let p = PathBuf::from(prog);
         return p.exists().then_some(p);
@@ -285,7 +294,7 @@ fn cargo_crate(bin: &str) -> Option<String> {
     None
 }
 
-fn dir_size(p: &Path, budget: &mut u32) -> u64 {
+pub(crate) fn dir_size(p: &Path, budget: &mut u32) -> u64 {
     let Ok(m) = std::fs::symlink_metadata(p) else {
         return 0;
     };
@@ -661,6 +670,9 @@ pub fn uninstall_plan(t: &Trace, unit: Option<(&str, bool)>, remove_configs: boo
                     "{pkg} faz parte do sistema"
                 ));
             }
+            if blocked.is_none() {
+                blocked = crate::installed::provider_blocker(pkg);
+            }
             run(
                 crate::tf!(
                     "remove the package {pkg} and the dependencies only it used (sudo pacman -Rns; pacman asks for confirmation)",
@@ -689,6 +701,18 @@ pub fn uninstall_plan(t: &Trace, unit: Option<(&str, bool)>, remove_configs: boo
         Source::Cargo { krate } => run(
             format!("cargo uninstall {krate}"),
             format!("cargo uninstall {}", q(krate)),
+        ),
+        Source::Snap { name } => run(
+            crate::tf!(
+                "remove the Snap {name} (asks for the password)",
+                "remover o Snap {name} (pede a senha)"
+            ),
+            format!("sudo snap remove {}", q(name)),
+        ),
+        Source::Steam { appid } => run(
+            crate::i18n::tr("ask Steam to uninstall the game (Steam shows its own confirmation)")
+                .into(),
+            format!("steam {}", q(&format!("steam://uninstall/{appid}"))),
         ),
         Source::Numapilot { dir } => run(
             crate::tf!(

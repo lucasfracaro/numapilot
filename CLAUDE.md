@@ -474,3 +474,20 @@ qualquer container, escolhas em `~/.config/numapilot/container-apps.tsv`, aberto
 `distrobox enter`; PyCharm Community instalado na pasta pessoal do container), `launchers.rs`
 (atalhos `numapilot-ai-*`, apelidos `c:NOME`), `launch.rs` na interface (`--open ID`: `box-`, `ct-`,
 `run:`/`trun:`, `term:`), aba **Atalhos** (`shortcuts.rs`) que junta todos os atalhos.
+
+## Apps instalados e manutenção (2026-12-03)
+
+Ideias do Linux Toys 7.12 (GPL-3: só ideias, nenhum código). `src/installed.rs` (aba **Apps
+instalados**, `numapilot apps list|show|remove|orphans|leftovers`): inventário pelos atalhos .desktop
+(nome do menu no idioma do sistema; dono por `pacman -Qo` em lote, senão o programa do Exec), mais
+`flatpak list` (escopo user/system), `snap list`, AppImages soltos (`appimage_name` limpa versão e
+arquitetura), Steam (`steam::game_size`), pacotes explícitos sem atalho, npm/pipx/cargo e programas
+da comunidade. Mesmo nome com fontes diferentes = uma linha (`merge`). Cache em
+`~/.cache/numapilot/installed.json`. Remoção por `trace_of` + `origin::uninstall_plan` (Source ganhou
+`Snap` e `Steam`); `provider_blocker` (flatpak/snapd/único ajudante do AUR). A aba Programas usa o
+nome do menu pela chave do programa (`menu_name`, chaves compartilhadas ficam de fora).
+`src/upkeep.rs`: trava do pacman (Stale só sem gerenciador rodando), reinício pendente (módulos do
+kernel em uso sumiram de /usr/lib/modules; o Linux Toys sempre diz "reinicie" no Arch), órfãos
+`pacman -Qdtq` (sem essenciais), Flatpak por instalação com refs. Tudo que muda o sistema vai para o
+terminal; nunca `--noconfirm`/`--overwrite '*'` (o `sysup` do Linux Toys usa os dois). Atalhos órfãos
+só em ~/.local/share/applications e só com Flatpak/Snap consultados. Falta: testar nos PCs reais.

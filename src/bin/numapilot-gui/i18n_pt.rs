@@ -2723,4 +2723,69 @@ pub const PT: &[(&str, &str)] = &[
         "Every shortcut numapilot made: saved choices, AI tools and container programs",
         "Todos os atalhos que o numapilot criou: escolhas salvas, ferramentas de IA e programas dos containers",
     ),
+    ("Installed apps", "Apps instalados"),
+    (
+        "Everything installed, from every source, by its menu name; removal and system upkeep",
+        "Tudo o que está instalado, de todas as fontes, pelo nome do menu; remoção e manutenção do sistema",
+    ),
+    ("Apps", "Apps"),
+    ("Games", "Jogos"),
+    (
+        "Tools and packages (no menu entry)",
+        "Ferramentas e pacotes (sem atalho no menu)",
+    ),
+    ("just now", "agora mesmo"),
+    (
+        "Looking for what is installed…",
+        "Procurando o que está instalado…",
+    ),
+    ("updating the list…", "atualizando a lista…"),
+    (
+        "🔍 Name, description, package or id",
+        "🔍 Nome, descrição, pacote ou id",
+    ),
+    ("Sort:", "Ordenar:"),
+    ("name", "nome"),
+    ("size", "tamanho"),
+    ("Remove…", "Remover…"),
+    (
+        "Uninstalls it the right way for its source (package, Flatpak, Snap, AppImage, Steam...)",
+        "Desinstala do jeito certo para a origem (pacote, Flatpak, Snap, AppImage, Steam...)",
+    ),
+    (
+        "Installed from more than one source:",
+        "Instalado por mais de uma fonte:",
+    ),
+    ("Upkeep: checking…", "Manutenção: conferindo…"),
+    ("Upkeep: all clean", "Manutenção: tudo em ordem"),
+    (
+        "pacman lock left behind (no package manager running): installs and updates fail",
+        "trava do pacman esquecida (nenhum gerenciador de pacotes rodando): instalar e atualizar falham",
+    ),
+    ("Remove the lock", "Tirar a trava"),
+    ("Remove the pacman lock", "Tirar a trava do pacman"),
+    (
+        "Remove packages nothing uses",
+        "Remover pacotes que nada usa",
+    ),
+    (
+        "no menu shortcut of a removed program",
+        "nenhum atalho do menu de programa removido",
+    ),
+    (
+        "no data left over from uninstalled Flatpak apps",
+        "nenhum dado sobrando de apps Flatpak desinstalados",
+    ),
+    ("Delete…", "Apagar…"),
+    (
+        "Flatpak: updates each installation (user and system) on its own, so one broken remote does not stop the rest",
+        "Flatpak: atualiza cada instalação (usuário e sistema) separada, para um remoto quebrado não parar o resto",
+    ),
+    ("Update Flatpak", "Atualizar o Flatpak"),
+    ("Check again", "Conferir de novo"),
+    (
+        "Only this source is removed: the other copies stay installed.",
+        "Só esta fonte é removida: as outras cópias continuam instaladas.",
+    ),
+    ("Delete the shortcuts", "Apagar os atalhos"),
 ];

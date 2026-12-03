@@ -833,6 +833,12 @@ pub fn glyph(p: &egui::Painter, r: Rect, name: &str, c: Color32) {
             boxr(1.5, 1.5, 10.5, 9.5, 2);
             boxr(5.5, 6.5, 14.5, 14.5, 2);
         }
+        // package: a box with an open lid
+        "package" => {
+            boxr(2.0, 6.0, 14.0, 14.5, 1);
+            path(&[(1.5, 6.0), (3.5, 1.5), (12.5, 1.5), (14.5, 6.0)], false);
+            line((8.0, 1.5), (8.0, 9.5));
+        }
         "check" => {
             boxr(1.5, 1.5, 14.5, 14.5, 3);
             path(&[(4.5, 8.2), (7.0, 10.8), (11.5, 5.4)], false);
