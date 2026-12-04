@@ -5682,6 +5682,7 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
         "upkeep" | "maintenance" => {
             match args.first().map(String::as_str) {
                 Some("flatpak") => return run_script(&upkeep::flatpak_update_script()),
+                Some("runtimes") => return run_script(&upkeep::unused_runtimes_script()),
                 Some("orphans") => {
                     let pkgs: Vec<String> =
                         upkeep::orphan_packages().into_iter().map(|p| p.0).collect();
@@ -5703,8 +5704,8 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
                 Some(x) => bail!(
                     "{}",
                     numapilot::tf!(
-                        "unknown: {x} (flatpak | orphans | unlock)",
-                        "desconhecido: {x} (flatpak | orphans | unlock)"
+                        "unknown: {x} (flatpak | runtimes | orphans | unlock)",
+                        "desconhecido: {x} (flatpak | runtimes | orphans | unlock)"
                     )
                 ),
                 None => {}
@@ -5780,6 +5781,17 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
                     r.leftovers.len()
                 ),
             );
+            if !r.runtimes.is_empty() {
+                line(
+                    false,
+                    numapilot::tf!(
+                        "Flatpak runtimes no installed app uses: {} ({}): numapilot apps upkeep runtimes",
+                        "runtimes do Flatpak que nenhum app instalado usa: {} ({}): numapilot apps upkeep runtimes",
+                        r.runtimes.len(),
+                        fmt_size(r.runtimes.iter().map(|x| x.size).sum())
+                    ),
+                );
+            }
             if r.has_flatpak {
                 println!(
                     "  {}",

@@ -197,9 +197,11 @@ ficam em `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|rm`).
 ### Apps instalados
 
 Tudo o que está instalado no PC, pelo nome que aparece no menu ("Visual Studio Code", não `code`
-nem `visual-studio-code-bin`): atalhos do menu de pacotes, AUR, Flatpak, Snap e AppImages, jogos da
-Steam e, dobradas, as ferramentas sem atalho no menu (pacotes instalados de propósito, npm, pipx,
-cargo, programas da comunidade). O mesmo app por duas fontes (pacman e Flatpak) é uma linha só com
+nem `visual-studio-code-bin`): atalhos do menu de pacotes, AUR, Flatpak, Snap e AppImages (também
+os soltos em qualquer lugar da pasta pessoal ou em /opt), programas exportados de containers
+distrobox, jogos da Steam, do Heroic (Epic, GOG, Amazon), do Lutris, do Hydra e do Quiver Launcher, Bottles e, dobradas, as
+ferramentas sem atalho no menu (pacotes instalados de propósito, npm, pipx, uv, pip --user, cargo,
+containers, programas da comunidade). O mesmo app por duas fontes (pacman e Flatpak) é uma linha só com
 as duas. A busca cobre os nomes nos dois idiomas, descrições, palavras-chave, nomes de pacote e ids;
 filtro por fonte e ordem por tamanho. A lista da última leitura aparece na hora
 (`~/.cache/numapilot/installed.json`) e é atualizada em segundo plano. A aba Programas também mostra
@@ -211,7 +213,8 @@ os programas abertos pelo nome do menu.
   `snapd` com snaps, e o único ajudante do AUR (paru/yay) enquanto houver pacotes do AUR.
 - **Manutenção**: trava do pacman esquecida depois de uma queda (**Tirar a trava**, conferindo de
   novo antes), reinício pendente depois de atualizar o kernel (os módulos do kernel em uso sumiram),
-  pacotes que nada usa mais (`pacman -Rns` no terminal: o pacman lista e pergunta), atualização do
+  pacotes que nada usa mais (`pacman -Rns` no terminal: o pacman lista e pergunta), runtimes do
+Flatpak que nenhum app usa (`flatpak uninstall --unused`, o Flatpak pergunta), atualização do
   Flatpak por instalação (um remoto quebrado não para o resto), atalhos do menu de programas
   removidos (conservador: Flatpak/Snap desinstalado ou arquivo que sumiu; AppImage renomeado por uma
   atualização fica) e dados de apps Flatpak desinstalados em `~/.var/app` (pergunta duas vezes). O
@@ -225,7 +228,7 @@ numapilot apps list navegador        # busca
 numapilot apps show firefox
 numapilot apps remove firefox --source Flatpak
 numapilot apps upkeep                # trava, reinício, pacotes órfãos, atalhos, dados do Flatpak
-numapilot apps upkeep orphans|flatpak|unlock
+numapilot apps upkeep orphans|runtimes|flatpak|unlock
 numapilot apps orphans --clean       # atalhos do menu de programas removidos
 numapilot apps leftovers --clean     # dados de apps Flatpak desinstalados
 ```

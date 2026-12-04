@@ -79,6 +79,15 @@ pub fn label(s: &Source) -> &'static str {
         Source::Flatpak { .. } => "Flatpak",
         Source::Snap { .. } => "Snap",
         Source::Steam { .. } => "Steam",
+        Source::Launcher { launcher, .. } => match launcher.as_str() {
+            "Heroic" => "Heroic",
+            "Lutris" => "Lutris",
+            "Bottles" => "Bottles",
+            _ => crate::t2!("launcher", "lançador"),
+        },
+        Source::Uv { .. } => "uv",
+        Source::PipUser { .. } => "pip",
+        Source::Container { .. } => "container",
         Source::Npm { .. } => "npm",
         Source::Pipx { .. } => "pipx",
         Source::Cargo { .. } => "cargo",
@@ -504,6 +513,31 @@ struct Desk {
     flatpak: Option<String>,
     snap: Option<String>,
     appimage: Option<PathBuf>,
+    /// Exported from a distrobox: (container, program).
+    container: Option<(String, String)>,
+}
+
+/// "distrobox-enter -n box -- /usr/bin/gimp %U" → ("box", "gimp")
+pub fn distrobox_export(exec: &str) -> Option<(String, String)> {
+    let toks = crate::origin::split_command(exec);
+    let i = toks.iter().position(|t| {
+        let b = crate::util::basename(t);
+        b == "distrobox-enter" || b == "distrobox"
+    })?;
+    let rest = &toks[i + 1..];
+    let mut name = None;
+    let mut it = rest.iter();
+    while let Some(t) = it.next() {
+        match t.as_str() {
+            "-n" | "--name" => name = it.next().cloned(),
+            "--" => break,
+            _ => {}
+        }
+    }
+    let app = it
+        .find(|t| !t.starts_with('-'))
+        .map(|t| crate::util::basename(t).to_string())?;
+    Some((name?, app))
 }
 
 fn read_desktops() -> Vec<Desk> {
@@ -589,6 +623,7 @@ fn read_desktops() -> Vec<Desk> {
                 _ => raw,
             };
             let name = display_name(raw);
+            let container = distrobox_export(&exec);
             v.push(Desk {
                 file: p.clone(),
                 generic: local_field(&t, "GenericName")
@@ -609,6 +644,7 @@ fn read_desktops() -> Vec<Desk> {
                 .join(";"),
                 name,
                 exec,
+                container,
                 flatpak,
                 snap,
                 appimage,
@@ -634,8 +670,13 @@ pub fn appimage_dirs() -> Vec<PathBuf> {
     .collect()
 }
 
+/// AppImages anywhere in the home folder (up to 4 levels, hidden and heavy folders skipped)
+/// and in /opt, besides the usual folders.
 fn loose_appimages() -> Vec<PathBuf> {
-    let mut v = vec![];
+    let mut v: Vec<PathBuf> = vec![];
+    let mut budget: u32 = 40_000;
+    walk_appimages(&home(), 0, 4, &mut budget, &mut v);
+    walk_appimages(Path::new("/opt"), 0, 2, &mut budget, &mut v);
     for d in appimage_dirs() {
         for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
             let p = e.path();
@@ -649,7 +690,44 @@ fn loose_appimages() -> Vec<PathBuf> {
             }
         }
     }
+    v.sort();
+    v.dedup();
     v
+}
+
+fn walk_appimages(dir: &Path, depth: u32, max: u32, budget: &mut u32, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        if *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        let n = e.file_name().to_string_lossy().to_string();
+        let Ok(ft) = e.file_type() else { continue };
+        if ft.is_dir() {
+            let skip = n.starts_with('.')
+                || matches!(
+                    n.as_str(),
+                    "node_modules"
+                        | "steamapps"
+                        | "Steam"
+                        | "compatdata"
+                        | "shadercache"
+                        | "venv"
+                        | "target"
+                        | "drive_c"
+                        | "site-packages"
+                        | "__pycache__"
+                );
+            if !skip && depth < max {
+                walk_appimages(&e.path(), depth + 1, max, budget, out);
+            }
+        } else if ft.is_file() && n.to_lowercase().ends_with(".appimage") {
+            out.push(e.path());
+        }
+    }
 }
 
 fn file_size(p: &Path) -> Option<u64> {
@@ -749,13 +827,16 @@ pub fn scan() -> Snapshot {
     // who owns each shortcut: the .desktop file itself, else the program it starts
     let mut ask: Vec<PathBuf> = desks
         .iter()
-        .filter(|d| d.flatpak.is_none() && d.snap.is_none() && d.appimage.is_none())
+        .filter(|d| {
+            d.flatpak.is_none() && d.snap.is_none() && d.appimage.is_none() && d.container.is_none()
+        })
         .filter(|d| !d.file.starts_with(&h))
         .map(|d| d.file.clone())
         .collect();
     let mut exe_of: BTreeMap<PathBuf, PathBuf> = BTreeMap::new();
     for d in &desks {
-        if d.flatpak.is_some() || d.snap.is_some() || d.appimage.is_some() {
+        if d.flatpak.is_some() || d.snap.is_some() || d.appimage.is_some() || d.container.is_some()
+        {
             continue;
         }
         if let Some((_, prog)) = crate::origin::program_of(&d.exec)
@@ -778,7 +859,18 @@ pub fn scan() -> Snapshot {
     for d in desks {
         let exe = exe_of.get(&d.file);
         let mut ids: Vec<String> = vec![];
-        let origin = if let Some(id) = &d.flatpak {
+        let origin = if let Some((name, app)) = &d.container {
+            ids.push(name.clone());
+            Origin {
+                source: Source::Container {
+                    engine: "distrobox".into(),
+                    name: name.clone(),
+                    export: Some(app.clone()),
+                },
+                version: None,
+                size: None,
+            }
+        } else if let Some(id) = &d.flatpak {
             used_flatpaks.insert(id.clone());
             ids.push(id.clone());
             let f = flat.iter().find(|f| &f.id == id);
@@ -956,7 +1048,7 @@ pub fn scan() -> Snapshot {
             sources: vec![Origin {
                 source: Source::Manual {
                     paths: vec![p.clone()],
-                    root: false,
+                    root: !p.starts_with(home()),
                 },
                 version: None,
                 size: file_size(&p),
@@ -965,6 +1057,9 @@ pub fn scan() -> Snapshot {
             exec: Some(file),
         });
     }
+    // games of other launchers, containers
+    entries.extend(launcher_games(&h));
+    entries.extend(containers());
     // Steam games
     for (id, name) in crate::steam::installed_games() {
         entries.push(Entry {
@@ -1069,6 +1164,31 @@ fn user_tools(h: &Path) -> Vec<(Source, String)> {
         for l in t.lines() {
             if let Some(pkg) = l.split_whitespace().next() {
                 v.push((Source::Pipx { pkg: pkg.into() }, pkg.into()));
+            }
+        }
+    }
+    if crate::containers::which("uv")
+        && let Some(t) = run_c("uv", &["tool", "list"])
+    {
+        for (tool, _) in parse_uv_tools(&t) {
+            v.push((Source::Uv { tool: tool.clone() }, tool));
+        }
+    }
+    if let Some(t) = run_c(
+        "python3",
+        &[
+            "-m",
+            "pip",
+            "list",
+            "--user",
+            "--format=json",
+            "--disable-pip-version-check",
+        ],
+    ) && let Ok(serde_json::Value::Array(a)) = serde_json::from_str(&t)
+    {
+        for p in a {
+            if let Some(n) = p["name"].as_str() {
+                v.push((Source::PipUser { pkg: n.into() }, n.into()));
             }
         }
     }
@@ -1609,5 +1729,784 @@ mod tests {
         // without knowing what Flatpak has, a Flatpak shortcut is never called an orphan
         assert!(orphan_reason(&d.join("b.desktop"), None, None).is_none());
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+// ---------------------------------------------------------------- other launchers
+
+/// `uv tool list` → (tool, version)
+pub fn parse_uv_tools(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter(|l| !l.starts_with('-') && !l.starts_with(' ') && !l.trim().is_empty())
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            let name = it.next()?.to_string();
+            let ver = it.next().unwrap_or("").trim_start_matches('v').to_string();
+            (!name.contains(':')).then_some((name, ver))
+        })
+        .collect()
+}
+
+fn read_json(p: &Path) -> Option<serde_json::Value> {
+    serde_json::from_str(&std::fs::read_to_string(p).ok()?).ok()
+}
+
+/// Heroic's folder (native or Flatpak) and the command that opens it.
+fn heroic_roots(h: &Path) -> Vec<(PathBuf, String)> {
+    let mut v = vec![];
+    let native = h.join(".config/heroic");
+    if native.is_dir() {
+        v.push((native, "heroic || xdg-open heroic://".to_string()));
+    }
+    let flat = h.join(".var/app/com.heroicgameslauncher.hgl/config/heroic");
+    if flat.is_dir() {
+        v.push((flat, "flatpak run com.heroicgameslauncher.hgl".to_string()));
+    }
+    v
+}
+
+/// Games installed by Heroic: (id, title, folder, size) from Legendary (Epic), GOG and Nile
+/// (Amazon) lists.
+pub fn heroic_games_in(root: &Path) -> Vec<(String, String, Option<PathBuf>, Option<u64>)> {
+    let mut v = vec![];
+    // Epic (Legendary): {"AppName": {"title", "install_path", "install_size"}}
+    if let Some(serde_json::Value::Object(m)) =
+        read_json(&root.join("legendaryConfig/legendary/installed.json"))
+    {
+        for (id, g) in m {
+            let title = g["title"].as_str().unwrap_or(&id).to_string();
+            v.push((
+                id.clone(),
+                title,
+                g["install_path"].as_str().map(PathBuf::from),
+                g["install_size"].as_u64(),
+            ));
+        }
+    }
+    // titles of the GOG and Amazon libraries, when cached
+    let mut titles: BTreeMap<String, String> = BTreeMap::new();
+    for f in [
+        "store_cache/gog_library.json",
+        "gog_store/library.json",
+        "store_cache/nile_library.json",
+    ] {
+        if let Some(j) = read_json(&root.join(f)) {
+            let list = j["games"]
+                .as_array()
+                .or(j.as_array())
+                .cloned()
+                .unwrap_or_default();
+            for g in list {
+                if let (Some(id), Some(t)) = (
+                    g["app_name"].as_str().or(g["appName"].as_str()),
+                    g["title"].as_str(),
+                ) {
+                    titles.insert(id.to_string(), t.to_string());
+                }
+            }
+        }
+    }
+    let title_of = |id: &str, dir: Option<&PathBuf>| {
+        titles.get(id).cloned().unwrap_or_else(|| {
+            dir.and_then(|d| d.file_name())
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| id.to_string())
+        })
+    };
+    // GOG: {"installed": [{"appName", "install_path"}]}
+    if let Some(j) = read_json(&root.join("gog_store/installed.json")) {
+        for g in j["installed"].as_array().cloned().unwrap_or_default() {
+            if let Some(id) = g["appName"].as_str() {
+                let dir = g["install_path"].as_str().map(PathBuf::from);
+                v.push((id.into(), title_of(id, dir.as_ref()), dir, None));
+            }
+        }
+    }
+    // Amazon (Nile): [{"id", "path"}]
+    if let Some(serde_json::Value::Array(a)) =
+        read_json(&root.join("nile_config/nile/installed.json"))
+    {
+        for g in a {
+            if let Some(id) = g["id"].as_str() {
+                let dir = g["path"].as_str().map(PathBuf::from);
+                v.push((id.into(), title_of(id, dir.as_ref()), dir, None));
+            }
+        }
+    }
+    v
+}
+
+/// Lutris games marked installed: (slug, name, folder), from its database (sqlite3).
+fn lutris_games(h: &Path) -> Vec<(String, String, Option<PathBuf>, String)> {
+    let mut v = vec![];
+    for (db, open) in [
+        (h.join(".local/share/lutris/pga.db"), "lutris"),
+        (
+            h.join(".var/app/net.lutris.Lutris/data/lutris/pga.db"),
+            "flatpak run net.lutris.Lutris",
+        ),
+    ] {
+        if !db.is_file() || !crate::containers::which("sqlite3") {
+            continue;
+        }
+        let Some(t) = run_c(
+            "sqlite3",
+            &[
+                "-readonly",
+                "-json",
+                &db.to_string_lossy(),
+                "select slug, name, directory from games where installed = 1",
+            ],
+        ) else {
+            continue;
+        };
+        if let Ok(serde_json::Value::Array(a)) = serde_json::from_str(&t) {
+            for g in a {
+                if let (Some(slug), Some(name)) = (g["slug"].as_str(), g["name"].as_str()) {
+                    let dir = g["directory"]
+                        .as_str()
+                        .filter(|d| !d.is_empty())
+                        .map(PathBuf::from);
+                    v.push((slug.into(), name.into(), dir, open.to_string()));
+                }
+            }
+        }
+    }
+    v
+}
+
+/// Bottles (Wine prefixes): (name, folder, programs inside, command that opens Bottles).
+fn bottles(h: &Path) -> Vec<(String, PathBuf, Vec<String>, String)> {
+    let mut v = vec![];
+    for (base, open) in [
+        (h.join(".local/share/bottles/bottles"), "bottles"),
+        (
+            h.join(".var/app/com.usebottles.bottles/data/bottles/bottles"),
+            "flatpak run com.usebottles.bottles",
+        ),
+    ] {
+        for e in std::fs::read_dir(&base).into_iter().flatten().flatten() {
+            let dir = e.path();
+            let Ok(y) = std::fs::read_to_string(dir.join("bottle.yml")) else {
+                continue;
+            };
+            let name = y
+                .lines()
+                .find_map(|l| l.strip_prefix("Name:"))
+                .map(|n| n.trim().trim_matches('\'').trim_matches('"').to_string())
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| e.file_name().to_string_lossy().to_string());
+            let programs: Vec<String> = y
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("name:"))
+                .map(|n| n.trim().trim_matches('\'').trim_matches('"').to_string())
+                .filter(|n| !n.is_empty())
+                .collect();
+            v.push((name, dir, programs, open.to_string()));
+        }
+    }
+    v
+}
+
+fn launcher_entry(
+    launcher: &str,
+    id: String,
+    name: String,
+    open: String,
+    size: Option<u64>,
+    summary: Option<String>,
+) -> Entry {
+    Entry {
+        search: search_blob(&[&name, &id, launcher, summary.as_deref().unwrap_or("")]),
+        name,
+        generic: None,
+        summary,
+        icon: None,
+        kind: Kind::Game,
+        sources: vec![Origin {
+            source: Source::Launcher {
+                launcher: launcher.into(),
+                id,
+                open,
+            },
+            version: None,
+            size,
+        }],
+        desktop: None,
+        exec: None,
+    }
+}
+
+/// Hydra's database folders (native/AppImage and Flatpak) and the command that opens it.
+fn hydra_roots(h: &Path) -> Vec<(PathBuf, String)> {
+    let mut v = vec![];
+    for name in ["hydralauncher", "Hydra"] {
+        let db = h.join(".config").join(name).join("hydra-db");
+        if db.is_dir() {
+            v.push((db, "hydralauncher || xdg-open hydralauncher://".to_string()));
+        }
+    }
+    let flat = h.join(".var/app/gg.hydralauncher.hydra/config/hydralauncher/hydra-db");
+    if flat.is_dir() {
+        v.push((flat, "flatpak run gg.hydralauncher.hydra".to_string()));
+    }
+    v
+}
+
+/// Games of Hydra's library that are on the disk: (shop:id, title, folder). The library
+/// (classic-level) keeps them under `!games!SHOP:ID` and the downloads under `!downloads!SHOP:ID`.
+/// Games Hydra only imported from Steam or Epic are left out: they show up from those.
+pub fn hydra_games_in(db: &Path) -> Vec<(String, String, Option<PathBuf>)> {
+    let all = crate::leveldb::read_all(db);
+    let json = |k: &[u8]| -> Option<serde_json::Value> { serde_json::from_slice(all.get(k)?).ok() };
+    let mut v = vec![];
+    for (k, raw) in all.range(b"!games!".to_vec()..b"!games\"".to_vec()) {
+        let Ok(g) = serde_json::from_slice::<serde_json::Value>(raw) else {
+            continue;
+        };
+        if g["isDeleted"].as_bool() == Some(true) {
+            continue;
+        }
+        let id = String::from_utf8_lossy(&k[b"!games!".len()..]).to_string();
+        let mut dl_key = b"!downloads!".to_vec();
+        dl_key.extend_from_slice(id.as_bytes());
+        let folder = json(&dl_key).and_then(|d| {
+            let base = d["downloadPath"].as_str()?;
+            let name = d["folderName"].as_str().filter(|n| !n.is_empty())?;
+            Some(Path::new(base).join(name)).filter(|p| p.exists())
+        });
+        let exe = g["executablePath"]
+            .as_str()
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.exists());
+        if folder.is_none() && exe.is_none() {
+            continue;
+        }
+        if folder.is_none() && matches!(g["source"].as_str(), Some("steam" | "epic")) {
+            continue;
+        }
+        let dir = folder.or_else(|| exe.and_then(|e| e.parent().map(Path::to_path_buf)));
+        let title = g["title"].as_str().unwrap_or(&id).to_string();
+        v.push((id, title, dir));
+    }
+    v
+}
+
+/// Quiver Launcher's data folders: 4.x (`com.quiverlauncher.app`, shared with its Flatpak) and
+/// 3.x (`QuiverLauncher`), with the command that opens it.
+fn quiver_roots(h: &Path) -> Vec<(PathBuf, String)> {
+    let open = "quiver-launcher || flatpak run com.quiverlauncher.QuiverLauncher";
+    [
+        h.join(".local/share/com.quiverlauncher.app"),
+        h.join(".var/app/com.quiverlauncher.QuiverLauncher/data/com.quiverlauncher.app"),
+        h.join(".local/share/QuiverLauncher"),
+    ]
+    .into_iter()
+    .filter(|d| d.is_dir())
+    .map(|d| (d, open.to_string()))
+    .collect()
+}
+
+fn quiver_version(dir: &Path) -> Option<String> {
+    [".quiver-version", "version.txt"]
+        .iter()
+        .find_map(|f| std::fs::read_to_string(dir.join(f)).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Apps (game ports, recompilations) installed by Quiver Launcher: (name, folder, version).
+/// 4.x marks each installed folder with `.quiver-version` in its apps folder (`apps`, or the one
+/// `apps-folder.json` names; console subfolders allowed); 3.x lists them in `apps.json`.
+pub fn quiver_apps_in(data: &Path) -> Vec<(String, PathBuf, Option<String>)> {
+    let mut v: Vec<(String, PathBuf, Option<String>)> = vec![];
+    let apps = read_json(&data.join("apps-folder.json"))
+        .and_then(|j| j["path"].as_str().map(PathBuf::from))
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| data.join("apps"));
+    fn walk(dir: &Path, depth: u32, out: &mut Vec<(String, PathBuf, Option<String>)>) {
+        for e in std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .take(500)
+        {
+            let p = e.path();
+            if !p.is_dir() {
+                continue;
+            }
+            if p.join(".quiver-version").is_file() {
+                let name = e.file_name().to_string_lossy().to_string();
+                out.push((name, p.clone(), quiver_version(&p)));
+            } else if depth > 0 {
+                walk(&p, depth - 1, out);
+            }
+        }
+    }
+    walk(&apps, 2, &mut v);
+    // 3.x: {"Apps": [{"Name", "InstallPath"?, "FolderName"?}]}, keys in any case
+    let lib = ["apps.json", "games.json"]
+        .iter()
+        .find_map(|f| read_json(&data.join(f)));
+    if let Some(lib) = lib {
+        let get = |o: &serde_json::Value, k: &str| -> Option<serde_json::Value> {
+            o.as_object()?
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(k))
+                .map(|(_, v)| v.clone())
+        };
+        let text = |o: &serde_json::Value, k: &str| -> Option<String> {
+            get(o, k)?
+                .as_str()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        let settings = read_json(&data.join("settings.json")).unwrap_or_default();
+        let resolve = |p: &str| {
+            let p = PathBuf::from(p);
+            if p.is_absolute() { p } else { data.join(p) }
+        };
+        let folders: Vec<PathBuf> = text(&settings, "appsPath")
+            .map(|p| resolve(&p))
+            .into_iter()
+            .chain([data.join("Apps")])
+            .collect();
+        for app in get(&lib, "apps")
+            .and_then(|a| a.as_array().cloned())
+            .unwrap_or_default()
+        {
+            let Some(name) = text(&app, "name") else {
+                continue;
+            };
+            let own = text(&app, "installPath").map(|p| resolve(&p));
+            let named = text(&app, "folderName")
+                .into_iter()
+                .flat_map(|f| folders.iter().map(move |d| d.join(&f)));
+            let Some(dir) = own.into_iter().chain(named).find(|d| d.is_dir()) else {
+                continue;
+            };
+            if v.iter().any(|(_, d, _)| *d == dir) {
+                continue;
+            }
+            let version = quiver_version(&dir);
+            v.push((name, dir, version));
+        }
+    }
+    v
+}
+
+/// Games of Heroic (Epic, GOG, Amazon), Lutris, Hydra, Quiver Launcher and the bottles of Bottles.
+fn launcher_games(h: &Path) -> Vec<Entry> {
+    let mut v = vec![];
+    for (root, open) in heroic_roots(h) {
+        for (id, title, dir, size) in heroic_games_in(&root) {
+            let size = size.filter(|s| *s > 0).or_else(|| {
+                dir.as_deref()
+                    .map(|d| crate::origin::dir_size(d, &mut 20_000))
+                    .filter(|s| *s > 0)
+            });
+            v.push(launcher_entry(
+                "Heroic",
+                id,
+                title,
+                open.clone(),
+                size,
+                None,
+            ));
+        }
+    }
+    for (slug, name, dir, open) in lutris_games(h) {
+        let size = dir
+            .as_deref()
+            .map(|d| crate::origin::dir_size(d, &mut 20_000))
+            .filter(|s| *s > 0);
+        v.push(launcher_entry("Lutris", slug, name, open, size, None));
+    }
+    for (db, open) in hydra_roots(h) {
+        for (id, title, dir) in hydra_games_in(&db) {
+            let size = dir
+                .as_deref()
+                .map(|d| crate::origin::dir_size(d, &mut 20_000))
+                .filter(|s| *s > 0);
+            v.push(launcher_entry("Hydra", id, title, open.clone(), size, None));
+        }
+    }
+    for (data, open) in quiver_roots(h) {
+        for (name, dir, version) in quiver_apps_in(&data) {
+            let size = Some(crate::origin::dir_size(&dir, &mut 20_000)).filter(|s| *s > 0);
+            let mut e = launcher_entry(
+                "Quiver Launcher",
+                dir.to_string_lossy().to_string(),
+                name,
+                open.clone(),
+                size,
+                None,
+            );
+            e.sources[0].version = version;
+            v.push(e);
+        }
+    }
+    for (name, dir, programs, open) in bottles(h) {
+        let size = Some(crate::origin::dir_size(&dir, &mut 30_000)).filter(|s| *s > 0);
+        let summary = (!programs.is_empty()).then(|| programs.join(", "));
+        v.push(launcher_entry(
+            "Bottles",
+            dir.file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default(),
+            name,
+            open,
+            size,
+            summary,
+        ));
+    }
+    v
+}
+
+/// Containers of podman/docker (distrobox ones included), as tools.
+fn containers() -> Vec<Entry> {
+    use crate::containers::Kind as CK;
+    let st = crate::labcfg::LabSettings::load();
+    let (lab, llm) = (st.get("LAB_NAME"), st.get("LLM_NAME"));
+    // podman and docker can both be there, each with its own containers
+    let mut list: Vec<(String, crate::containers::Container)> = vec![];
+    for eng in ["podman", "docker"] {
+        if !crate::containers::which(eng) {
+            continue;
+        }
+        let args: &[&str] = if eng == "podman" {
+            &["ps", "-a", "--format", "json"]
+        } else {
+            &["ps", "-a", "--format", "{{json .}}"]
+        };
+        if let Some(out) = run_c(eng, args) {
+            for c in crate::containers::parse_list(eng, &out, &lab, &llm) {
+                list.push((eng.to_string(), c));
+            }
+        }
+    }
+    list.into_iter()
+        .map(|(eng, c)| {
+            let engine = match c.kind {
+                CK::Lab | CK::Llm => "numapilot-lab".to_string(),
+                _ if c.labels.keys().any(|k| k.starts_with("numapilot.app")) => {
+                    "numapilot-box".to_string()
+                }
+                // other containers numapilot made (data science, automation...): their tabs
+                _ if c.labels.keys().any(|k| k.starts_with("numapilot.")) => {
+                    "numapilot-lab".to_string()
+                }
+                CK::Distrobox => "distrobox".to_string(),
+                CK::Other => eng,
+            };
+            let name = c.name.clone();
+            Entry {
+                search: search_blob(&[&name, &c.image, "container", &engine]),
+                summary: Some(c.image.clone()),
+                name: crate::tf!("Container {}", "Container {}", c.name),
+                generic: None,
+                icon: None,
+                kind: Kind::Tool,
+                sources: vec![Origin {
+                    source: Source::Container {
+                        engine,
+                        name,
+                        export: None,
+                    },
+                    version: None,
+                    size: None,
+                }],
+                desktop: None,
+                exec: None,
+            }
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------- Flatpak runtimes
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Runtime {
+    pub id: String,
+    pub branch: String,
+    pub user: bool,
+    pub size: u64,
+}
+
+/// Runtimes no installed app uses (an estimate: `flatpak uninstall --unused` decides and asks).
+/// `runtimes`: `flatpak list --runtime --columns=application,branch,installation,size`;
+/// `app_runtimes`: `flatpak list --app --columns=application,runtime`.
+pub fn unused_runtimes(runtimes: &str, app_runtimes: &str) -> Vec<Runtime> {
+    let mut used: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut apps: Vec<String> = vec![];
+    for l in app_runtimes.lines() {
+        let f: Vec<&str> = l.split('\t').collect();
+        if let Some(a) = f.first().filter(|a| !a.trim().is_empty()) {
+            apps.push(a.trim().to_string());
+        }
+        // org.kde.Platform/x86_64/6.8
+        if let Some(r) = f.get(1) {
+            let p: Vec<&str> = r.trim().split('/').collect();
+            if let (Some(id), Some(br)) = (p.first(), p.get(2)) {
+                used.insert((id.to_string(), br.to_string()));
+            }
+        }
+    }
+    let mut v = vec![];
+    for l in runtimes.lines() {
+        let f: Vec<&str> = l.split('\t').map(str::trim).collect();
+        let (Some(id), Some(branch)) = (f.first(), f.get(1)) else {
+            continue;
+        };
+        // only base runtimes and SDKs: extensions (plugins, styles, Wine add-ons) are loaded
+        // by apps in ways the list does not show, so they are never called unused here
+        if id.is_empty() || !(id.ends_with(".Platform") || id.ends_with(".Sdk")) {
+            continue;
+        }
+        let base_used = used
+            .iter()
+            .any(|(u, b)| (u == id && b == branch) || id.starts_with(&format!("{u}.")));
+        // extensions of an app (Locale, Proton for Steam, plugins...)
+        let app_ext = apps.iter().any(|a| id.starts_with(&format!("{a}.")));
+        // extensions shared by every runtime (GL drivers, codecs, themes) are left alone
+        let shared = id.contains(".GL.")
+            || id.contains(".GL32.")
+            || id.contains("openh264")
+            || id.contains("ffmpeg")
+            || id.contains("Codecs")
+            || id.starts_with("org.gtk.Gtk3theme.")
+            || id.ends_with(".Locale") && used.iter().any(|(u, _)| id.starts_with(u.as_str()));
+        if base_used || app_ext || shared {
+            continue;
+        }
+        v.push(Runtime {
+            id: id.to_string(),
+            branch: branch.to_string(),
+            user: f.get(2).is_some_and(|s| *s == "user"),
+            size: f.get(3).and_then(|s| parse_size(s)).unwrap_or(0),
+        });
+    }
+    v
+}
+
+pub fn flatpak_unused_runtimes() -> Vec<Runtime> {
+    if !crate::containers::which("flatpak") {
+        return vec![];
+    }
+    let (Some(rt), Some(apps)) = (
+        run_c(
+            "flatpak",
+            &[
+                "list",
+                "--runtime",
+                "--columns=application,branch,installation,size",
+            ],
+        ),
+        run_c(
+            "flatpak",
+            &["list", "--app", "--columns=application,runtime"],
+        ),
+    ) else {
+        return vec![];
+    };
+    unused_runtimes(&rt, &apps)
+}
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("np-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A LevelDB write-ahead log with one batch of puts.
+    fn level_log(seq: u64, puts: &[(String, String)]) -> Vec<u8> {
+        let varint = |v: &mut Vec<u8>, mut n: usize| {
+            while n >= 0x80 {
+                v.push((n as u8) | 0x80);
+                n >>= 7;
+            }
+            v.push(n as u8);
+        };
+        let mut r = seq.to_le_bytes().to_vec();
+        r.extend((puts.len() as u32).to_le_bytes());
+        for (k, v) in puts {
+            r.push(1);
+            varint(&mut r, k.len());
+            r.extend(k.as_bytes());
+            varint(&mut r, v.len());
+            r.extend(v.as_bytes());
+        }
+        let mut f = vec![0, 0, 0, 0];
+        f.extend((r.len() as u16).to_le_bytes());
+        f.push(1);
+        f.extend(r);
+        f
+    }
+
+    #[test]
+    fn hydra_games_on_disk() {
+        let d = tmp("hydra");
+        let db = d.join("hydra-db");
+        std::fs::create_dir_all(&db).unwrap();
+        let games = d.join("Games");
+        std::fs::create_dir_all(games.join("Hollow Knight")).unwrap();
+        std::fs::create_dir_all(games.join("Celeste")).unwrap();
+        std::fs::write(games.join("Celeste/Celeste.exe"), "").unwrap();
+        let g = |title: &str, extra: &str| {
+            format!(
+                r#"{{"title":"{title}","isDeleted":false,"objectId":"1","shop":"steam"{extra}}}"#
+            )
+        };
+        let dl = |folder: &str| {
+            format!(
+                r#"{{"downloadPath":"{}","folderName":"{folder}","status":"complete"}}"#,
+                games.display()
+            )
+        };
+        let exe = games.join("Celeste/Celeste.exe");
+        let puts = vec![
+            ("!games!steam:367520".into(), g("Hollow Knight", "")),
+            ("!downloads!steam:367520".into(), dl("Hollow Knight")),
+            (
+                "!games!custom:abc".into(),
+                g(
+                    "Celeste",
+                    &format!(r#","executablePath":"{}""#, exe.display()),
+                ),
+            ),
+            // only in the library, nothing on the disk
+            ("!games!steam:1".into(), g("Wishlist", "")),
+            // imported from Steam: Steam lists it
+            (
+                "!games!steam:2".into(),
+                g(
+                    "Imported",
+                    &format!(r#","source":"steam","executablePath":"{}""#, exe.display()),
+                ),
+            ),
+            (
+                "!games!steam:3".into(),
+                g("Gone", "").replace("false", "true"),
+            ),
+            ("!downloads!steam:3".into(), dl("Hollow Knight")),
+        ];
+        std::fs::write(db.join("000003.log"), level_log(1, &puts)).unwrap();
+        let mut v = hydra_games_in(&db);
+        v.sort();
+        assert_eq!(
+            v,
+            vec![
+                (
+                    "custom:abc".into(),
+                    "Celeste".into(),
+                    Some(games.join("Celeste"))
+                ),
+                (
+                    "steam:367520".into(),
+                    "Hollow Knight".into(),
+                    Some(games.join("Hollow Knight"))
+                ),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn quiver_apps_of_both_versions() {
+        let d = tmp("quiver");
+        // 4.x: apps/<console>/<app>/.quiver-version
+        let sm64 = d.join("apps/N64/sm64ex");
+        std::fs::create_dir_all(&sm64).unwrap();
+        std::fs::write(sm64.join(".quiver-version"), "v2.1\n").unwrap();
+        std::fs::create_dir_all(d.join("apps/not-an-app")).unwrap();
+        // 3.x: apps.json with an app in Apps/<FolderName>
+        std::fs::create_dir_all(d.join("Apps/Ship")).unwrap();
+        std::fs::write(d.join("Apps/Ship/version.txt"), "9.0.0").unwrap();
+        std::fs::write(
+            d.join("apps.json"),
+            r#"{"Apps":[{"Name":"Ship of Harkinian","FolderName":"Ship"},{"Name":"Not installed","FolderName":"Nope"}]}"#,
+        )
+        .unwrap();
+        let mut v = quiver_apps_in(&d);
+        v.sort();
+        assert_eq!(
+            v,
+            vec![
+                (
+                    "Ship of Harkinian".into(),
+                    d.join("Apps/Ship"),
+                    Some("9.0.0".into())
+                ),
+                ("sm64ex".into(), sm64.clone(), Some("v2.1".into())),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn distrobox_exports() {
+        assert_eq!(
+            distrobox_export("/usr/bin/distrobox-enter  -n arch  --   /usr/bin/gimp  %U"),
+            Some(("arch".into(), "gimp".into()))
+        );
+        assert_eq!(distrobox_export("/usr/bin/gimp"), None);
+    }
+
+    #[test]
+    fn uv_tools() {
+        let v = parse_uv_tools("ruff v0.6.0\n- ruff\nhttpie v3.2.2\n- http\n- https\n");
+        assert_eq!(
+            v,
+            vec![
+                ("ruff".into(), "0.6.0".into()),
+                ("httpie".into(), "3.2.2".into())
+            ]
+        );
+    }
+
+    #[test]
+    fn heroic_lists() {
+        let d = std::env::temp_dir().join(format!("np-heroic-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("legendaryConfig/legendary")).unwrap();
+        std::fs::create_dir_all(d.join("gog_store")).unwrap();
+        std::fs::write(
+            d.join("legendaryConfig/legendary/installed.json"),
+            r#"{"Fortnite": {"title": "Fortnite", "install_path": "/g/Fortnite", "install_size": 1000}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("gog_store/installed.json"),
+            r#"{"installed": [{"appName": "1207658924", "install_path": "/g/Witcher 3"}]}"#,
+        )
+        .unwrap();
+        let v = heroic_games_in(&d);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[0].1, "Fortnite");
+        assert_eq!(v[0].3, Some(1000));
+        assert_eq!(v[1].1, "Witcher 3");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn runtimes_nothing_uses() {
+        let rt = "org.kde.Platform\t6.8\tsystem\t1.0 GB\n\
+                  org.kde.Platform\t5.15-23.08\tsystem\t900.0 MB\n\
+                  org.freedesktop.Platform.GL.default\t24.08\tsystem\t100.0 MB\n\
+                  org.mozilla.firefox.Locale\tstable\tsystem\t10.0 MB\n\
+                  org.kde.Platform.Locale\t6.8\tsystem\t5.0 MB\n";
+        let apps = "org.mozilla.firefox\torg.freedesktop.Platform/x86_64/24.08\n\
+                    org.kde.okular\torg.kde.Platform/x86_64/6.8\n";
+        let rt = format!("{rt}org.freedesktop.LinuxAudio.Plugins.Calf\t25.08\tsystem\t60.0 MB\n");
+        let v = unused_runtimes(&rt, apps);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].branch, "5.15-23.08");
+        assert_eq!(v[0].size, 900_000_000);
     }
 }

@@ -164,8 +164,8 @@ pub(crate) fn ui(app: &mut App, ui: &mut egui::Ui) {
             };
             ui.label(
                 RichText::new(crate::tf!(
-                    "Packages, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx and cargo, by the name in the menu · {when}",
-                    "Pacotes, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx e cargo, pelo nome do menu · {when}"
+                    "Packages, AUR, Flatpak, Snap, AppImage, Steam, Heroic, Lutris, Hydra, Quiver, Bottles, containers, npm, pipx, uv, pip and cargo, by the name in the menu · {when}",
+                    "Pacotes, AUR, Flatpak, Snap, AppImage, Steam, Heroic, Lutris, Hydra, Quiver, Bottles, containers, npm, pipx, uv, pip e cargo, pelo nome do menu · {when}"
                 ))
                 .weak(),
             );
@@ -427,6 +427,7 @@ fn upkeep_panel(
             + usize::from(!r.orphans.is_empty())
             + usize::from(!r.shortcuts.is_empty())
             + usize::from(!r.leftovers.is_empty())
+            + usize::from(!r.runtimes.is_empty())
     });
     let title = match issues {
         None => crate::i18n::tr("Upkeep: checking…").to_string(),
@@ -648,6 +649,41 @@ fn upkeep_panel(
                         });
                     }
                     ui.end_row();
+                    // Flatpak runtimes nothing uses
+                    if !r.runtimes.is_empty() {
+                        let total: u64 = r.runtimes.iter().map(|x| x.size).sum();
+                        status(
+                            ui,
+                            p,
+                            false,
+                            crate::tf!(
+                                "Flatpak runtimes no installed app uses: {} ({})",
+                                "Runtimes do Flatpak que nenhum app instalado usa: {} ({})",
+                                r.runtimes.len(),
+                                fmt_size(total)
+                            ),
+                        );
+                        let list = r
+                            .runtimes
+                            .iter()
+                            .map(|x| format!("{} {}  {}", x.id, x.branch, fmt_size(x.size)))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        if theme::small(ui, crate::i18n::tr("Remove…"))
+                            .on_hover_text(crate::tf!(
+                                "flatpak uninstall --unused (Flatpak lists them and asks first):\n{}",
+                                "flatpak uninstall --unused (o Flatpak lista e pergunta antes):\n{}",
+                                list
+                            ))
+                            .clicked()
+                        {
+                            actions.push(UpkeepAction::Terminal(
+                                crate::i18n::tr("Remove unused Flatpak runtimes").into(),
+                                upkeep::unused_runtimes_script(),
+                            ));
+                        }
+                        ui.end_row();
+                    }
                     // Flatpak updates
                     if r.has_flatpak {
                         status(

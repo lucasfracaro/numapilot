@@ -82,15 +82,25 @@ pub fn kernel_replaced(modules: &Path, running: &str) -> Option<(String, Vec<Str
     if running.is_empty() || !modules.is_dir() || modules.join(running).is_dir() {
         return None;
     }
-    let mut installed: Vec<String> = std::fs::read_dir(modules)
+    let mut all: Vec<String> = std::fs::read_dir(modules)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().join("vmlinuz").exists() || e.path().join("modules.dep").exists())
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
-    installed.sort();
-    Some((running.to_string(), installed))
+    all.sort();
+    // the same flavor as the running one ("7.3.6-1-cachyos" → "7.3.7-1-cachyos", not the LTS)
+    let flavor = |r: &str| r.splitn(3, '-').nth(2).unwrap_or("").to_string();
+    let same: Vec<String> = all
+        .iter()
+        .filter(|r| flavor(r) == flavor(running))
+        .cloned()
+        .collect();
+    Some((
+        running.to_string(),
+        if same.is_empty() { all } else { same },
+    ))
 }
 
 /// Why a reboot is pending, if it is.
@@ -180,6 +190,12 @@ pub fn flatpak_update_script() -> String {
     .join("\n")
 }
 
+/// Script that removes the Flatpak runtimes nothing uses, per installation (Flatpak lists them
+/// and asks before removing).
+pub fn unused_runtimes_script() -> String {
+    "for scope in --user --system; do echo \"==> flatpak $scope\"; flatpak $scope uninstall --unused || true; done".into()
+}
+
 /// Everything the upkeep panel shows (takes a second or two: run it in a thread).
 #[derive(Debug, Clone, Default)]
 pub struct Report {
@@ -189,6 +205,8 @@ pub struct Report {
     pub has_flatpak: bool,
     pub shortcuts: Vec<crate::installed::Orphan>,
     pub leftovers: Vec<crate::installed::Leftover>,
+    /// Flatpak runtimes no installed app uses (an estimate).
+    pub runtimes: Vec<crate::installed::Runtime>,
 }
 
 pub fn report() -> Report {
@@ -199,6 +217,7 @@ pub fn report() -> Report {
         has_flatpak: crate::containers::which("flatpak"),
         shortcuts: crate::installed::orphan_shortcuts(),
         leftovers: crate::installed::flatpak_leftovers(),
+        runtimes: crate::installed::flatpak_unused_runtimes(),
     }
 }
 
@@ -233,6 +252,8 @@ mod tests {
     fn kernel() {
         let d = tmp("kernel");
         std::fs::create_dir_all(d.join("6.18.1-1-cachyos")).unwrap();
+        std::fs::create_dir_all(d.join("6.12.9-1-cachyos-lts")).unwrap();
+        std::fs::write(d.join("6.12.9-1-cachyos-lts/vmlinuz"), "").unwrap();
         std::fs::write(d.join("6.18.1-1-cachyos/vmlinuz"), "").unwrap();
         assert_eq!(kernel_replaced(&d, "6.18.1-1-cachyos"), None);
         let (run, inst) = kernel_replaced(&d, "6.17.9-2-cachyos").unwrap();

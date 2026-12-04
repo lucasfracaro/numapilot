@@ -33,6 +33,28 @@ pub enum Source {
     Steam {
         appid: String,
     },
+    /// Game of another launcher (Heroic, Lutris, Hydra, Quiver Launcher, Bottles): removed in the launcher itself,
+    /// which keeps its own list. `open` = shell command that opens the launcher.
+    Launcher {
+        launcher: String,
+        id: String,
+        open: String,
+    },
+    /// `uv tool install`
+    Uv {
+        tool: String,
+    },
+    /// `pip install --user`
+    PipUser {
+        pkg: String,
+    },
+    /// A container (podman/docker/distrobox), or a program exported from one to the menu
+    /// (`export` = the program, removed with `distrobox-export --delete`).
+    Container {
+        engine: String,
+        name: String,
+        export: Option<String>,
+    },
     /// Community program downloaded by numapilot (git).
     Numapilot {
         dir: PathBuf,
@@ -81,6 +103,24 @@ impl Source {
             Source::Cargo { krate } => format!("cargo install: {krate}"),
             Source::Snap { name } => format!("Snap {name}"),
             Source::Steam { appid } => crate::tf!("Steam game {appid}", "jogo da Steam {appid}"),
+            Source::Launcher { launcher, id, .. } => {
+                crate::tf!("{launcher} game ({id})", "jogo do {launcher} ({id})")
+            }
+            Source::Uv { tool } => format!("uv tool: {tool}"),
+            Source::PipUser { pkg } => format!("pip --user: {pkg}"),
+            Source::Container {
+                engine,
+                name,
+                export: Some(app),
+            } => crate::tf!(
+                "{app} inside the container {name} ({engine})",
+                "{app} dentro do container {name} ({engine})"
+            ),
+            Source::Container {
+                engine,
+                name,
+                export: None,
+            } => crate::tf!("container {name} ({engine})", "container {name} ({engine})"),
             Source::Numapilot { dir } => crate::tf!(
                 "community program downloaded by numapilot ({})",
                 "programa da comunidade baixado pelo numapilot ({})",
@@ -662,6 +702,16 @@ pub fn uninstall_plan(t: &Trace, unit: Option<(&str, bool)>, remove_configs: boo
     {
         blocked = Some(crate::i18n::tr("it is numapilot itself: use ./uninstall.sh").into());
     }
+    if let Source::Container { engine, .. } = &t.source
+        && engine == "numapilot-lab"
+        && blocked.is_none()
+    {
+        blocked = Some(
+            crate::i18n::tr(
+                "numapilot manages this container: remove it in its own tab (Lab, AI server, data science or automation)",
+            ).into(),
+        );
+    }
     match &t.source {
         Source::Pacman { pkg, .. } => {
             if essential_pkg(pkg) && blocked.is_none() {
@@ -708,6 +758,59 @@ pub fn uninstall_plan(t: &Trace, unit: Option<(&str, bool)>, remove_configs: boo
                 "remover o Snap {name} (pede a senha)"
             ),
             format!("sudo snap remove {}", q(name)),
+        ),
+        Source::Launcher { launcher, open, .. } => run(
+            crate::tf!(
+                "open {launcher}: remove the game there (it keeps its own list of games)",
+                "abrir o {launcher}: remova o jogo por lá (ele guarda a própria lista de jogos)"
+            ),
+            format!("({open}) >/dev/null 2>&1 &"),
+        ),
+        Source::Uv { tool } => run(
+            format!("uv tool uninstall {tool}"),
+            format!("uv tool uninstall {}", q(tool)),
+        ),
+        Source::PipUser { pkg } => run(
+            crate::tf!(
+                "pip uninstall {pkg} (from your user folder; pip asks first)",
+                "pip uninstall {pkg} (da sua pasta de usuário; o pip pergunta antes)"
+            ),
+            format!(
+                "python3 -m pip uninstall --break-system-packages {}",
+                q(pkg)
+            ),
+        ),
+        Source::Container {
+            name,
+            export: Some(app),
+            ..
+        } => run(
+            crate::tf!(
+                "remove the menu shortcut of {app} exported from {name} (the program stays inside the container: remove it there with its package manager)",
+                "tirar do menu o atalho de {app} exportado do {name} (o programa continua dentro do container: remova lá pelo gerenciador de pacotes dele)"
+            ),
+            format!(
+                "distrobox-enter -n {} -- distrobox-export --app {} --delete",
+                q(name),
+                q(app)
+            ),
+        ),
+        Source::Container {
+            engine,
+            name,
+            export: None,
+        } => run(
+            crate::tf!(
+                "delete the container {name}: what was installed inside it is lost (your home folder and volumes stay)",
+                "apagar o container {name}: o que foi instalado dentro dele se perde (sua pasta pessoal e os volumes ficam)"
+            ),
+            if engine == "numapilot-box" {
+                format!("numapilot box remove {}", q(name))
+            } else if engine == "distrobox" {
+                format!("distrobox rm {}", q(name))
+            } else {
+                format!("{} rm -f {}", q(engine), q(name))
+            },
         ),
         Source::Steam { appid } => run(
             crate::i18n::tr("ask Steam to uninstall the game (Steam shows its own confirmation)")
