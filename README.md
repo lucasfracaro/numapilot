@@ -200,9 +200,11 @@ choices live in `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|
 ### Installed apps
 
 Everything installed on the PC, under the name shown in the menu ("Visual Studio Code", not
-`code` or `visual-studio-code-bin`): menu entries of packages, AUR, Flatpak, Snap and AppImages,
-Steam games, and, collapsed, the tools with no menu entry (packages installed on purpose, npm,
-pipx, cargo, community programs). The same app from two sources (pacman and Flatpak) is one row
+`code` or `visual-studio-code-bin`): menu entries of packages, AUR, Flatpak, Snap and AppImages
+(also loose ones anywhere in the home folder or /opt), programs exported from distrobox containers,
+games of Steam, Heroic (Epic, GOG, Amazon) and Lutris, Bottles, and, collapsed, the tools with no
+menu entry (packages installed on purpose, npm, pipx, uv, pip --user, cargo, containers, community
+programs). The same app from two sources (pacman and Flatpak) is one row
 with both. The search covers names in both languages, descriptions, keywords, package names and
 ids; a filter per source and sorting by size. The list from the last scan shows up at once
 (`~/.cache/numapilot/installed.json`) and is refreshed in the background. The Programs tab also
@@ -214,7 +216,8 @@ shows running programs by their menu name.
   AUR helper (paru/yay) while there are AUR packages.
 - **Upkeep**: a pacman lock left behind by a crash (**Remove the lock**, checked again before),
   a pending reboot after a kernel update (the running kernel's modules are gone), packages nothing
-  uses anymore (`pacman -Rns` in a terminal: pacman lists them and asks), Flatpak updates per
+  uses anymore (`pacman -Rns` in a terminal: pacman lists them and asks), Flatpak runtimes no app
+uses (`flatpak uninstall --unused`, Flatpak asks), Flatpak updates per
   installation (one broken remote does not stop the rest), menu shortcuts of removed programs
   (conservative: Flatpak/Snap uninstalled or a missing file; an AppImage renamed by an update is
   kept) and data of uninstalled Flatpak apps in `~/.var/app` (asks twice). `numapilot doctor` shows
@@ -227,7 +230,7 @@ numapilot apps list browser          # search
 numapilot apps show firefox
 numapilot apps remove firefox --source Flatpak
 numapilot apps upkeep                # lock, reboot, orphan packages, shortcuts, Flatpak data
-numapilot apps upkeep orphans|flatpak|unlock
+numapilot apps upkeep orphans|runtimes|flatpak|unlock
 numapilot apps orphans --clean       # menu shortcuts of removed programs
 numapilot apps leftovers --clean     # data of uninstalled Flatpak apps
 ```

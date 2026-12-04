@@ -2788,4 +2788,8 @@ pub const PT: &[(&str, &str)] = &[
         "Só esta fonte é removida: as outras cópias continuam instaladas.",
     ),
     ("Delete the shortcuts", "Apagar os atalhos"),
+    (
+        "Remove unused Flatpak runtimes",
+        "Remover runtimes do Flatpak sem uso",
+    ),
 ];

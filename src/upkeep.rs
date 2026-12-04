@@ -180,6 +180,12 @@ pub fn flatpak_update_script() -> String {
     .join("\n")
 }
 
+/// Script that removes the Flatpak runtimes nothing uses, per installation (Flatpak lists them
+/// and asks before removing).
+pub fn unused_runtimes_script() -> String {
+    "for scope in --user --system; do echo \"==> flatpak $scope\"; flatpak $scope uninstall --unused || true; done".into()
+}
+
 /// Everything the upkeep panel shows (takes a second or two: run it in a thread).
 #[derive(Debug, Clone, Default)]
 pub struct Report {
@@ -189,6 +195,8 @@ pub struct Report {
     pub has_flatpak: bool,
     pub shortcuts: Vec<crate::installed::Orphan>,
     pub leftovers: Vec<crate::installed::Leftover>,
+    /// Flatpak runtimes no installed app uses (an estimate).
+    pub runtimes: Vec<crate::installed::Runtime>,
 }
 
 pub fn report() -> Report {
@@ -199,6 +207,7 @@ pub fn report() -> Report {
         has_flatpak: crate::containers::which("flatpak"),
         shortcuts: crate::installed::orphan_shortcuts(),
         leftovers: crate::installed::flatpak_leftovers(),
+        runtimes: crate::installed::flatpak_unused_runtimes(),
     }
 }
 

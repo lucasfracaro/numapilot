@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Installed apps: more sources**. Games of Heroic (Epic, GOG, Amazon lists), Lutris (its
+  database, read-only through sqlite3) and Bottles (one row per bottle, with its programs), removed
+  in the launcher itself; `uv tool` and `pip --user` tools; podman/docker/distrobox containers
+  (numapilot's lab and AI server ones refused, wizard boxes through `numapilot box remove`) and
+  programs exported from distrobox (removal takes the shortcut away with `distrobox-export
+  --delete`); AppImages anywhere in the home folder (4 levels, hidden and heavy folders skipped)
+  and /opt. Upkeep: Flatpak runtimes no installed app uses (`flatpak uninstall --unused`, which
+  lists and asks; `numapilot apps upkeep runtimes`).
 - **Installed apps tab** (`src/installed.rs`, `numapilot apps`, ideas from Linux Toys 7.12, no code
   copied): everything installed from every source (menu entries of packages, AUR, Flatpak, Snap
   and AppImages; Steam games; packages installed on purpose, npm, pipx, cargo and community
