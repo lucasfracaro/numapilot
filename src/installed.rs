@@ -1985,19 +1985,37 @@ fn launcher_games(h: &Path) -> Vec<Entry> {
 fn containers() -> Vec<Entry> {
     use crate::containers::Kind as CK;
     let st = crate::labcfg::LabSettings::load();
-    let Ok(list) = crate::containers::list(&st.get("LAB_NAME"), &st.get("LLM_NAME")) else {
-        return vec![];
-    };
-    let eng = crate::containers::engine().unwrap_or_else(|| "podman".into());
+    let (lab, llm) = (st.get("LAB_NAME"), st.get("LLM_NAME"));
+    // podman and docker can both be there, each with its own containers
+    let mut list: Vec<(String, crate::containers::Container)> = vec![];
+    for eng in ["podman", "docker"] {
+        if !crate::containers::which(eng) {
+            continue;
+        }
+        let args: &[&str] = if eng == "podman" {
+            &["ps", "-a", "--format", "json"]
+        } else {
+            &["ps", "-a", "--format", "{{json .}}"]
+        };
+        if let Some(out) = run_c(eng, args) {
+            for c in crate::containers::parse_list(eng, &out, &lab, &llm) {
+                list.push((eng.to_string(), c));
+            }
+        }
+    }
     list.into_iter()
-        .map(|c| {
+        .map(|(eng, c)| {
             let engine = match c.kind {
                 CK::Lab | CK::Llm => "numapilot-lab".to_string(),
                 _ if c.labels.keys().any(|k| k.starts_with("numapilot.app")) => {
                     "numapilot-box".to_string()
                 }
+                // other containers numapilot made (data science, automation...): their tabs
+                _ if c.labels.keys().any(|k| k.starts_with("numapilot.")) => {
+                    "numapilot-lab".to_string()
+                }
                 CK::Distrobox => "distrobox".to_string(),
-                CK::Other => crate::util::basename(&eng).to_string(),
+                CK::Other => eng,
             };
             let name = c.name.clone();
             Entry {
@@ -2058,7 +2076,9 @@ pub fn unused_runtimes(runtimes: &str, app_runtimes: &str) -> Vec<Runtime> {
         let (Some(id), Some(branch)) = (f.first(), f.get(1)) else {
             continue;
         };
-        if id.is_empty() || !id.contains('.') {
+        // only base runtimes and SDKs: extensions (plugins, styles, Wine add-ons) are loaded
+        // by apps in ways the list does not show, so they are never called unused here
+        if id.is_empty() || !(id.ends_with(".Platform") || id.ends_with(".Sdk")) {
             continue;
         }
         let base_used = used
@@ -2168,7 +2188,8 @@ mod more_tests {
                   org.kde.Platform.Locale\t6.8\tsystem\t5.0 MB\n";
         let apps = "org.mozilla.firefox\torg.freedesktop.Platform/x86_64/24.08\n\
                     org.kde.okular\torg.kde.Platform/x86_64/6.8\n";
-        let v = unused_runtimes(rt, apps);
+        let rt = format!("{rt}org.freedesktop.LinuxAudio.Plugins.Calf\t25.08\tsystem\t60.0 MB\n");
+        let v = unused_runtimes(&rt, apps);
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].branch, "5.15-23.08");
         assert_eq!(v[0].size, 900_000_000);

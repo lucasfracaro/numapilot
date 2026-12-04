@@ -164,8 +164,8 @@ pub(crate) fn ui(app: &mut App, ui: &mut egui::Ui) {
             };
             ui.label(
                 RichText::new(crate::tf!(
-                    "Packages, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx and cargo, by the name in the menu · {when}",
-                    "Pacotes, AUR, Flatpak, Snap, AppImage, Steam, npm, pipx e cargo, pelo nome do menu · {when}"
+                    "Packages, AUR, Flatpak, Snap, AppImage, Steam, Heroic, Lutris, Bottles, containers, npm, pipx, uv, pip and cargo, by the name in the menu · {when}",
+                    "Pacotes, AUR, Flatpak, Snap, AppImage, Steam, Heroic, Lutris, Bottles, containers, npm, pipx, uv, pip e cargo, pelo nome do menu · {when}"
                 ))
                 .weak(),
             );

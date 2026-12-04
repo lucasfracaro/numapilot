@@ -707,7 +707,9 @@ pub fn uninstall_plan(t: &Trace, unit: Option<(&str, bool)>, remove_configs: boo
         && blocked.is_none()
     {
         blocked = Some(
-            crate::i18n::tr("it is numapilot's lab or AI server container: use the Lab tab").into(),
+            crate::i18n::tr(
+                "numapilot manages this container: remove it in its own tab (Lab, AI server, data science or automation)",
+            ).into(),
         );
     }
     match &t.source {

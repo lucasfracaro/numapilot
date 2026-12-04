@@ -82,15 +82,25 @@ pub fn kernel_replaced(modules: &Path, running: &str) -> Option<(String, Vec<Str
     if running.is_empty() || !modules.is_dir() || modules.join(running).is_dir() {
         return None;
     }
-    let mut installed: Vec<String> = std::fs::read_dir(modules)
+    let mut all: Vec<String> = std::fs::read_dir(modules)
         .into_iter()
         .flatten()
         .flatten()
         .filter(|e| e.path().join("vmlinuz").exists() || e.path().join("modules.dep").exists())
         .map(|e| e.file_name().to_string_lossy().to_string())
         .collect();
-    installed.sort();
-    Some((running.to_string(), installed))
+    all.sort();
+    // the same flavor as the running one ("7.3.6-1-cachyos" → "7.3.7-1-cachyos", not the LTS)
+    let flavor = |r: &str| r.splitn(3, '-').nth(2).unwrap_or("").to_string();
+    let same: Vec<String> = all
+        .iter()
+        .filter(|r| flavor(r) == flavor(running))
+        .cloned()
+        .collect();
+    Some((
+        running.to_string(),
+        if same.is_empty() { all } else { same },
+    ))
 }
 
 /// Why a reboot is pending, if it is.
@@ -242,6 +252,8 @@ mod tests {
     fn kernel() {
         let d = tmp("kernel");
         std::fs::create_dir_all(d.join("6.18.1-1-cachyos")).unwrap();
+        std::fs::create_dir_all(d.join("6.12.9-1-cachyos-lts")).unwrap();
+        std::fs::write(d.join("6.12.9-1-cachyos-lts/vmlinuz"), "").unwrap();
         std::fs::write(d.join("6.18.1-1-cachyos/vmlinuz"), "").unwrap();
         assert_eq!(kernel_replaced(&d, "6.18.1-1-cachyos"), None);
         let (run, inst) = kernel_replaced(&d, "6.17.9-2-cachyos").unwrap();

@@ -2032,7 +2032,7 @@ pub const PT: &[(&str, &str)] = &[
         "Apps instalados → Manutenção (ou numapilot apps leftovers --clean)",
     ),
     (
-        "it is numapilot's lab or AI server container: use the Lab tab",
-        "é o container do laboratório ou do servidor de IA do numapilot: use a aba Laboratório",
+        "numapilot manages this container: remove it in its own tab (Lab, AI server, data science or automation)",
+        "o numapilot cuida deste container: remova pela aba dele (Laboratório, Servidor de IA, ciência de dados ou automação)",
     ),
 ];
