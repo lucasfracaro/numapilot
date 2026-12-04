@@ -491,3 +491,11 @@ kernel em uso sumiram de /usr/lib/modules; o Linux Toys sempre diz "reinicie" no
 `pacman -Qdtq` (sem essenciais), Flatpak por instalação com refs. Tudo que muda o sistema vai para o
 terminal; nunca `--noconfirm`/`--overwrite '*'` (o `sysup` do Linux Toys usa os dois). Atalhos órfãos
 só em ~/.local/share/applications e só com Flatpak/Snap consultados. Falta: testar nos PCs reais.
+Lançadores (2026-12-04): Heroic (listas do Legendary/GOG/Nile), Lutris (`pga.db` por `sqlite3
+-readonly`), Bottles, **Hydra** (`~/.config/hydralauncher/hydra-db`, LevelDB do classic-level lido
+por `src/leveldb.rs`, só leitura e sem trava, Snappy próprio; chaves `!games!LOJA:ID` e
+`!downloads!LOJA:ID`; só jogos com pasta ou executável no disco, fora os importados da Steam/Epic)
+e **Quiver Launcher** (4.x: pastas com `.quiver-version` em `apps` ou no `apps-folder.json` de
+`~/.local/share/com.quiverlauncher.app`; 3.x: `apps.json` em `~/.local/share/QuiverLauncher`).
+Remover abre o lançador. Leitor do LevelDB conferido com banco real do classic-level (tabela com
+Snappy + log); Hydra e Quiver de verdade ainda não testados num PC.

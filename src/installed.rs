@@ -1937,7 +1937,166 @@ fn launcher_entry(
     }
 }
 
-/// Games of Heroic (Epic, GOG, Amazon), Lutris and the bottles of Bottles.
+/// Hydra's database folders (native/AppImage and Flatpak) and the command that opens it.
+fn hydra_roots(h: &Path) -> Vec<(PathBuf, String)> {
+    let mut v = vec![];
+    for name in ["hydralauncher", "Hydra"] {
+        let db = h.join(".config").join(name).join("hydra-db");
+        if db.is_dir() {
+            v.push((db, "hydralauncher || xdg-open hydralauncher://".to_string()));
+        }
+    }
+    let flat = h.join(".var/app/gg.hydralauncher.hydra/config/hydralauncher/hydra-db");
+    if flat.is_dir() {
+        v.push((flat, "flatpak run gg.hydralauncher.hydra".to_string()));
+    }
+    v
+}
+
+/// Games of Hydra's library that are on the disk: (shop:id, title, folder). The library
+/// (classic-level) keeps them under `!games!SHOP:ID` and the downloads under `!downloads!SHOP:ID`.
+/// Games Hydra only imported from Steam or Epic are left out: they show up from those.
+pub fn hydra_games_in(db: &Path) -> Vec<(String, String, Option<PathBuf>)> {
+    let all = crate::leveldb::read_all(db);
+    let json = |k: &[u8]| -> Option<serde_json::Value> { serde_json::from_slice(all.get(k)?).ok() };
+    let mut v = vec![];
+    for (k, raw) in all.range(b"!games!".to_vec()..b"!games\"".to_vec()) {
+        let Ok(g) = serde_json::from_slice::<serde_json::Value>(raw) else {
+            continue;
+        };
+        if g["isDeleted"].as_bool() == Some(true) {
+            continue;
+        }
+        let id = String::from_utf8_lossy(&k[b"!games!".len()..]).to_string();
+        let mut dl_key = b"!downloads!".to_vec();
+        dl_key.extend_from_slice(id.as_bytes());
+        let folder = json(&dl_key).and_then(|d| {
+            let base = d["downloadPath"].as_str()?;
+            let name = d["folderName"].as_str().filter(|n| !n.is_empty())?;
+            Some(Path::new(base).join(name)).filter(|p| p.exists())
+        });
+        let exe = g["executablePath"]
+            .as_str()
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.exists());
+        if folder.is_none() && exe.is_none() {
+            continue;
+        }
+        if folder.is_none() && matches!(g["source"].as_str(), Some("steam" | "epic")) {
+            continue;
+        }
+        let dir = folder.or_else(|| exe.and_then(|e| e.parent().map(Path::to_path_buf)));
+        let title = g["title"].as_str().unwrap_or(&id).to_string();
+        v.push((id, title, dir));
+    }
+    v
+}
+
+/// Quiver Launcher's data folders: 4.x (`com.quiverlauncher.app`, shared with its Flatpak) and
+/// 3.x (`QuiverLauncher`), with the command that opens it.
+fn quiver_roots(h: &Path) -> Vec<(PathBuf, String)> {
+    let open = "quiver-launcher || flatpak run com.quiverlauncher.QuiverLauncher";
+    [
+        h.join(".local/share/com.quiverlauncher.app"),
+        h.join(".var/app/com.quiverlauncher.QuiverLauncher/data/com.quiverlauncher.app"),
+        h.join(".local/share/QuiverLauncher"),
+    ]
+    .into_iter()
+    .filter(|d| d.is_dir())
+    .map(|d| (d, open.to_string()))
+    .collect()
+}
+
+fn quiver_version(dir: &Path) -> Option<String> {
+    [".quiver-version", "version.txt"]
+        .iter()
+        .find_map(|f| std::fs::read_to_string(dir.join(f)).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Apps (game ports, recompilations) installed by Quiver Launcher: (name, folder, version).
+/// 4.x marks each installed folder with `.quiver-version` in its apps folder (`apps`, or the one
+/// `apps-folder.json` names; console subfolders allowed); 3.x lists them in `apps.json`.
+pub fn quiver_apps_in(data: &Path) -> Vec<(String, PathBuf, Option<String>)> {
+    let mut v: Vec<(String, PathBuf, Option<String>)> = vec![];
+    let apps = read_json(&data.join("apps-folder.json"))
+        .and_then(|j| j["path"].as_str().map(PathBuf::from))
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| data.join("apps"));
+    fn walk(dir: &Path, depth: u32, out: &mut Vec<(String, PathBuf, Option<String>)>) {
+        for e in std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .take(500)
+        {
+            let p = e.path();
+            if !p.is_dir() {
+                continue;
+            }
+            if p.join(".quiver-version").is_file() {
+                let name = e.file_name().to_string_lossy().to_string();
+                out.push((name, p.clone(), quiver_version(&p)));
+            } else if depth > 0 {
+                walk(&p, depth - 1, out);
+            }
+        }
+    }
+    walk(&apps, 2, &mut v);
+    // 3.x: {"Apps": [{"Name", "InstallPath"?, "FolderName"?}]}, keys in any case
+    let lib = ["apps.json", "games.json"]
+        .iter()
+        .find_map(|f| read_json(&data.join(f)));
+    if let Some(lib) = lib {
+        let get = |o: &serde_json::Value, k: &str| -> Option<serde_json::Value> {
+            o.as_object()?
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(k))
+                .map(|(_, v)| v.clone())
+        };
+        let text = |o: &serde_json::Value, k: &str| -> Option<String> {
+            get(o, k)?
+                .as_str()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        let settings = read_json(&data.join("settings.json")).unwrap_or_default();
+        let resolve = |p: &str| {
+            let p = PathBuf::from(p);
+            if p.is_absolute() { p } else { data.join(p) }
+        };
+        let folders: Vec<PathBuf> = text(&settings, "appsPath")
+            .map(|p| resolve(&p))
+            .into_iter()
+            .chain([data.join("Apps")])
+            .collect();
+        for app in get(&lib, "apps")
+            .and_then(|a| a.as_array().cloned())
+            .unwrap_or_default()
+        {
+            let Some(name) = text(&app, "name") else {
+                continue;
+            };
+            let own = text(&app, "installPath").map(|p| resolve(&p));
+            let named = text(&app, "folderName")
+                .into_iter()
+                .flat_map(|f| folders.iter().map(move |d| d.join(&f)));
+            let Some(dir) = own.into_iter().chain(named).find(|d| d.is_dir()) else {
+                continue;
+            };
+            if v.iter().any(|(_, d, _)| *d == dir) {
+                continue;
+            }
+            let version = quiver_version(&dir);
+            v.push((name, dir, version));
+        }
+    }
+    v
+}
+
+/// Games of Heroic (Epic, GOG, Amazon), Lutris, Hydra, Quiver Launcher and the bottles of Bottles.
 fn launcher_games(h: &Path) -> Vec<Entry> {
     let mut v = vec![];
     for (root, open) in heroic_roots(h) {
@@ -1963,6 +2122,30 @@ fn launcher_games(h: &Path) -> Vec<Entry> {
             .map(|d| crate::origin::dir_size(d, &mut 20_000))
             .filter(|s| *s > 0);
         v.push(launcher_entry("Lutris", slug, name, open, size, None));
+    }
+    for (db, open) in hydra_roots(h) {
+        for (id, title, dir) in hydra_games_in(&db) {
+            let size = dir
+                .as_deref()
+                .map(|d| crate::origin::dir_size(d, &mut 20_000))
+                .filter(|s| *s > 0);
+            v.push(launcher_entry("Hydra", id, title, open.clone(), size, None));
+        }
+    }
+    for (data, open) in quiver_roots(h) {
+        for (name, dir, version) in quiver_apps_in(&data) {
+            let size = Some(crate::origin::dir_size(&dir, &mut 20_000)).filter(|s| *s > 0);
+            let mut e = launcher_entry(
+                "Quiver Launcher",
+                dir.to_string_lossy().to_string(),
+                name,
+                open.clone(),
+                size,
+                None,
+            );
+            e.sources[0].version = version;
+            v.push(e);
+        }
     }
     for (name, dir, programs, open) in bottles(h) {
         let size = Some(crate::origin::dir_size(&dir, &mut 30_000)).filter(|s| *s > 0);
@@ -2133,6 +2316,138 @@ pub fn flatpak_unused_runtimes() -> Vec<Runtime> {
 #[cfg(test)]
 mod more_tests {
     use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("np-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// A LevelDB write-ahead log with one batch of puts.
+    fn level_log(seq: u64, puts: &[(String, String)]) -> Vec<u8> {
+        let varint = |v: &mut Vec<u8>, mut n: usize| {
+            while n >= 0x80 {
+                v.push((n as u8) | 0x80);
+                n >>= 7;
+            }
+            v.push(n as u8);
+        };
+        let mut r = seq.to_le_bytes().to_vec();
+        r.extend((puts.len() as u32).to_le_bytes());
+        for (k, v) in puts {
+            r.push(1);
+            varint(&mut r, k.len());
+            r.extend(k.as_bytes());
+            varint(&mut r, v.len());
+            r.extend(v.as_bytes());
+        }
+        let mut f = vec![0, 0, 0, 0];
+        f.extend((r.len() as u16).to_le_bytes());
+        f.push(1);
+        f.extend(r);
+        f
+    }
+
+    #[test]
+    fn hydra_games_on_disk() {
+        let d = tmp("hydra");
+        let db = d.join("hydra-db");
+        std::fs::create_dir_all(&db).unwrap();
+        let games = d.join("Games");
+        std::fs::create_dir_all(games.join("Hollow Knight")).unwrap();
+        std::fs::create_dir_all(games.join("Celeste")).unwrap();
+        std::fs::write(games.join("Celeste/Celeste.exe"), "").unwrap();
+        let g = |title: &str, extra: &str| {
+            format!(
+                r#"{{"title":"{title}","isDeleted":false,"objectId":"1","shop":"steam"{extra}}}"#
+            )
+        };
+        let dl = |folder: &str| {
+            format!(
+                r#"{{"downloadPath":"{}","folderName":"{folder}","status":"complete"}}"#,
+                games.display()
+            )
+        };
+        let exe = games.join("Celeste/Celeste.exe");
+        let puts = vec![
+            ("!games!steam:367520".into(), g("Hollow Knight", "")),
+            ("!downloads!steam:367520".into(), dl("Hollow Knight")),
+            (
+                "!games!custom:abc".into(),
+                g(
+                    "Celeste",
+                    &format!(r#","executablePath":"{}""#, exe.display()),
+                ),
+            ),
+            // only in the library, nothing on the disk
+            ("!games!steam:1".into(), g("Wishlist", "")),
+            // imported from Steam: Steam lists it
+            (
+                "!games!steam:2".into(),
+                g(
+                    "Imported",
+                    &format!(r#","source":"steam","executablePath":"{}""#, exe.display()),
+                ),
+            ),
+            (
+                "!games!steam:3".into(),
+                g("Gone", "").replace("false", "true"),
+            ),
+            ("!downloads!steam:3".into(), dl("Hollow Knight")),
+        ];
+        std::fs::write(db.join("000003.log"), level_log(1, &puts)).unwrap();
+        let mut v = hydra_games_in(&db);
+        v.sort();
+        assert_eq!(
+            v,
+            vec![
+                (
+                    "custom:abc".into(),
+                    "Celeste".into(),
+                    Some(games.join("Celeste"))
+                ),
+                (
+                    "steam:367520".into(),
+                    "Hollow Knight".into(),
+                    Some(games.join("Hollow Knight"))
+                ),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn quiver_apps_of_both_versions() {
+        let d = tmp("quiver");
+        // 4.x: apps/<console>/<app>/.quiver-version
+        let sm64 = d.join("apps/N64/sm64ex");
+        std::fs::create_dir_all(&sm64).unwrap();
+        std::fs::write(sm64.join(".quiver-version"), "v2.1\n").unwrap();
+        std::fs::create_dir_all(d.join("apps/not-an-app")).unwrap();
+        // 3.x: apps.json with an app in Apps/<FolderName>
+        std::fs::create_dir_all(d.join("Apps/Ship")).unwrap();
+        std::fs::write(d.join("Apps/Ship/version.txt"), "9.0.0").unwrap();
+        std::fs::write(
+            d.join("apps.json"),
+            r#"{"Apps":[{"Name":"Ship of Harkinian","FolderName":"Ship"},{"Name":"Not installed","FolderName":"Nope"}]}"#,
+        )
+        .unwrap();
+        let mut v = quiver_apps_in(&d);
+        v.sort();
+        assert_eq!(
+            v,
+            vec![
+                (
+                    "Ship of Harkinian".into(),
+                    d.join("Apps/Ship"),
+                    Some("9.0.0".into())
+                ),
+                ("sm64ex".into(), sm64.clone(), Some("v2.1".into())),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn distrobox_exports() {

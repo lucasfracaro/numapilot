@@ -202,7 +202,7 @@ choices live in `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|
 Everything installed on the PC, under the name shown in the menu ("Visual Studio Code", not
 `code` or `visual-studio-code-bin`): menu entries of packages, AUR, Flatpak, Snap and AppImages
 (also loose ones anywhere in the home folder or /opt), programs exported from distrobox containers,
-games of Steam, Heroic (Epic, GOG, Amazon) and Lutris, Bottles, and, collapsed, the tools with no
+games of Steam, Heroic (Epic, GOG, Amazon), Lutris, Hydra and Quiver Launcher, Bottles, and, collapsed, the tools with no
 menu entry (packages installed on purpose, npm, pipx, uv, pip --user, cargo, containers, community
 programs). The same app from two sources (pacman and Flatpak) is one row
 with both. The search covers names in both languages, descriptions, keywords, package names and

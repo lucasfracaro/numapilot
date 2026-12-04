@@ -199,7 +199,7 @@ ficam em `/var/lib/numapilot/profiles.json` (`numapilot profile list|set|rm`).
 Tudo o que está instalado no PC, pelo nome que aparece no menu ("Visual Studio Code", não `code`
 nem `visual-studio-code-bin`): atalhos do menu de pacotes, AUR, Flatpak, Snap e AppImages (também
 os soltos em qualquer lugar da pasta pessoal ou em /opt), programas exportados de containers
-distrobox, jogos da Steam, do Heroic (Epic, GOG, Amazon) e do Lutris, Bottles e, dobradas, as
+distrobox, jogos da Steam, do Heroic (Epic, GOG, Amazon), do Lutris, do Hydra e do Quiver Launcher, Bottles e, dobradas, as
 ferramentas sem atalho no menu (pacotes instalados de propósito, npm, pipx, uv, pip --user, cargo,
 containers, programas da comunidade). O mesmo app por duas fontes (pacman e Flatpak) é uma linha só com
 as duas. A busca cobre os nomes nos dois idiomas, descrições, palavras-chave, nomes de pacote e ids;

@@ -33,7 +33,7 @@ pub enum Source {
     Steam {
         appid: String,
     },
-    /// Game of another launcher (Heroic, Lutris, Bottles): removed in the launcher itself,
+    /// Game of another launcher (Heroic, Lutris, Hydra, Quiver Launcher, Bottles): removed in the launcher itself,
     /// which keeps its own list. `open` = shell command that opens the launcher.
     Launcher {
         launcher: String,
