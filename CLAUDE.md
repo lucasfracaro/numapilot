@@ -512,3 +512,15 @@ Notebook: tudo em `~/ia` (Strata, llama.cpp b13042 com CUDA 12.8, Qwen4-35B-A3B 
 `~/.local/state/strata/launch/`, não o de `~/.config/strata/profiles`. **O deslocamento de clock da
 NVIDIA (+265 GPU / +150 memória) corrompia CUDA** (saída `/////`, Xid 13/43, também no Gemma); zerado com o ok do Lucas, não voltar sem pedir (valores antigos em
 `~/ia/numapilot-gpu-antes.json`). O undervolt automático testa com vkmark (gráficos), não com CUDA.
+Contexto (2026-12-07, pedido do Lucas: **sempre maximizar a janela**): Qwen4 no Strata a 1M com
+`--kv q4_0` (perfil `~/ia/strata/qwen4-1m.json`): 78–105 tok/s em conversas curtas; leu 956 mil tokens
+em 36 min e achou os 3 fatos escondidos; sobram ~3 GB de RAM. 1M com KV int8 não cabe; 512K int8 cabe e
+lê 458 mil tokens em 6 min (8 min a 1M). Inkling 2 Mini no Strata: SQ-10 (`~/ia/strata/inkling-1m.json`, pede 1M, o motor
+dá 835 mil) 33 tok/s, lê a 400–700 tok/s, testado até 191 mil; UD-Q4_K_XL 30 tok/s, lê a ~200, até 320
+mil. O acelerador (DFlash 2) não mudou nada no SQ-10. Inkling no llama.cpp b13042: só com
+`--no-op-offload` (sem isso o buffer de cálculo pede 7–9 GB), 8–15 tok/s e lê a ~30 tok/s.
+ComfyUI 0.47 (`~/ia/comfyui`, modelos em `~/ia/models/comfy`): Z-Image Turbo int8 1024×1024 em 7,5 s,
+ACE-Step 1.5 2 min de música em 25 s. VoxCPM2 (`~/ia/voz`): 10 s de fala em ~8 s. Botões: Qwen4 8080,
+Inkling 8082, ComfyUI 8188, voz 8808, todos exclusivos. Parar o Strata lançado com `launch` só com
+`strata launch --stop` (matar o motor deixa o `launch` achando que ainda serve). A CPU do notebook chega
+a 97–99 °C nesses testes: vigiar CPU e GPU em teste longo.
