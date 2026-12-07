@@ -2035,4 +2035,16 @@ pub const PT: &[(&str, &str)] = &[
         "numapilot manages this container: remove it in its own tab (Lab, AI server, data science or automation)",
         "o numapilot cuida deste container: remova pela aba dele (Laboratório, Servidor de IA, ciência de dados ou automação)",
     ),
+    (
+        "a local server needs a name and a command",
+        "um servidor local precisa de nome e comando",
+    ),
+    (
+        "choose a port from 1024 up",
+        "escolha uma porta de 1024 para cima",
+    ),
+    (
+        "usage: numapilot local-server list | on NAME | off NAME | add NAME --port PORT [--about TEXT] [--exclusive] --command COMMAND | remove NAME",
+        "uso: numapilot local-server list | on NOME | off NOME | add NOME --port PORTA [--about TEXTO] [--exclusive] --command COMANDO | remove NOME",
+    ),
 ];

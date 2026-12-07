@@ -2364,6 +2364,29 @@ pub const PT: &[(&str, &str)] = &[
     ),
     // AI server: saved models
     // AI server: CPU models
+    ("Local servers", "Servidores locais"),
+    (
+        "AI programs installed on this PC. They stay off until you click, and the PC always starts with them off.",
+        "Programas de IA instalados neste PC. Ficam desligados até você clicar, e o PC sempre inicia com eles desligados.",
+    ),
+    (
+        "Turn it off (frees the card and the memory)",
+        "Desligar (libera a placa e a memória)",
+    ),
+    (
+        "Turn it on (turns off the other local servers that fill the card)",
+        "Ligar (desliga os outros servidores locais que enchem a placa)",
+    ),
+    ("Turn it on", "Ligar"),
+    ("Add a local server...", "Adicionar um servidor local..."),
+    (
+        "Shell command that keeps running while the server is on.",
+        "Comando do shell que continua rodando enquanto o servidor está ligado.",
+    ),
+    (
+        "fills the card: turn off the others like it first",
+        "enche a placa: desligar antes os outros iguais a ele",
+    ),
     ("CPU models", "Modelos de CPU"),
     (
         "Small models that run on the processor, each with a local page and API. They only start when you click; choose the socket, cores and priority of each one.",

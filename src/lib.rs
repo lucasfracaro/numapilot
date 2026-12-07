@@ -42,6 +42,7 @@ pub mod labcfg;
 pub mod launchers;
 pub mod learned;
 pub mod leveldb;
+pub mod localsrv;
 pub mod log;
 pub mod lsfg;
 pub mod machine;

@@ -411,6 +411,11 @@ and Resizable BAR.
   Indra OCR, Parakeet Redux (speech to text), EmbeddingGemma 2 and Pocket TTS, each installed
   in its own Python environment and started by a button as a local page + API (never at login),
   with its socket, cores, hyper-threading and priority.
+- **Local servers** (top of the AI server tab): one on/off button for each AI program installed on
+  this PC outside the llama.cpp container (Strata, ComfyUI...). The button shows off, loading or on;
+  nothing starts with the PC. "Fills the card" turns the others like it off first. CLI:
+  `numapilot local-server list|on NAME|off NAME|remove NAME|add NAME --port PORT --command COMMAND
+  [--about TEXT] [--exclusive]`.
 - **Streaming**: turns on Sunshine and picks the GPU and the encoder (VA-API, NVENC, Quick Sync or
   software).
 

@@ -27,6 +27,7 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
 
 fn body(app: &mut App, ui: &mut egui::Ui) {
     crate::lab::shortcuts_row(app, ui);
+    crate::localsrv::ui(app, ui);
     if app.llm_cfg.is_none() {
         app.llm_cfg = Some(LabSettings::load());
     }
@@ -826,13 +827,13 @@ fn starting(app: &App, name: &str) -> bool {
 }
 
 /// The model's button while it loads: grey, not clickable.
-fn loading_button(ui: &mut egui::Ui, name: &str) {
+pub(crate) fn loading_button(ui: &mut egui::Ui, name: &str) {
     ui.add_enabled(false, egui::Button::new(format!("▶ {name}")))
         .on_disabled_hover_text(crate::i18n::tr("loading the model..."));
 }
 
 /// The model's button once loaded: red stop, unloads it.
-fn stop_button(ui: &mut egui::Ui, name: &str) -> egui::Response {
+pub(crate) fn stop_button(ui: &mut egui::Ui, name: &str) -> egui::Response {
     ui.add(
         egui::Button::new(RichText::new(format!("■ {name}")).color(Color32::WHITE))
             .fill(crate::theme::err()),
@@ -840,7 +841,7 @@ fn stop_button(ui: &mut egui::Ui, name: &str) -> egui::Response {
 }
 
 /// Something listens on this local port.
-fn port_open(port: u16) -> bool {
+pub(crate) fn port_open(port: u16) -> bool {
     std::net::TcpStream::connect_timeout(
         &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
         std::time::Duration::from_millis(100),

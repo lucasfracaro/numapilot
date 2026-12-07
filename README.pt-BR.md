@@ -402,6 +402,11 @@ link PCIe e Resizable BAR.
   **Modelos de CPU**: Indra OCR, Parakeet Redux (fala para texto), EmbeddingGemma 2 e Pocket TTS,
   cada um no seu ambiente Python e iniciado por um botão como página + API locais (nunca no
   login), com socket, núcleos, hyper-threading e prioridade próprios.
+- **Servidores locais** (no topo da aba Servidor de IA): um botão liga/desliga para cada programa de
+  IA instalado neste PC fora do container do llama.cpp (Strata, ComfyUI...). O botão mostra
+  desligado, carregando ou ligado; nada inicia com o PC. "Enche a placa" desliga antes os outros
+  iguais. CLI: `numapilot local-server list|on NOME|off NOME|remove NOME|add NOME --port PORTA
+  --command COMANDO [--about TEXTO] [--exclusive]`.
 - **Streaming**: liga o Sunshine e escolhe a GPU e o codificador (VA-API, NVENC, Quick Sync ou
   software).
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Local AI servers** (`src/localsrv.rs`, top of the AI server tab, `numapilot local-server
+  list|on|off|add|remove`): one on/off button per AI program installed on this PC outside the
+  llama.cpp container (Strata, ComfyUI...). Each one is a command, a port and a description, run as
+  a transient systemd user unit: nothing is enabled, so the PC always starts with them off. Servers
+  marked as filling the card turn the others like them off first.
 - **Installed apps: more sources**. Games of Heroic (Epic, GOG, Amazon lists), Lutris (its
   database, read-only through sqlite3), Hydra (its LevelDB library, read by a small read-only reader
   while Hydra runs; only games on the disk, not those it imported from Steam/Epic), Quiver Launcher

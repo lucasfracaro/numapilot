@@ -12,6 +12,7 @@ mod jobs;
 mod lab;
 mod launch;
 mod llm;
+mod localsrv;
 mod lsfg;
 mod machine;
 mod map;
@@ -486,6 +487,7 @@ pub(crate) struct App {
     pub(crate) models: Option<Vec<(String, u64)>>,
     pub(crate) llm_presets: Option<Vec<numapilot::labcfg::LlmPreset>>,
     pub(crate) llm_preset_name: String,
+    pub(crate) local_srv: localsrv::State,
     pub(crate) ai_apps: Option<Vec<numapilot::aiapps::AiApp>>,
     /// CPU models: when last read, which are running, which answer on their port (loaded).
     pub(crate) ai_running: (Option<std::time::Instant>, Vec<bool>, Vec<bool>),
@@ -664,6 +666,7 @@ impl App {
             models: None,
             llm_presets: None,
             llm_preset_name: String::new(),
+            local_srv: Default::default(),
             ai_apps: None,
             ai_running: (None, Vec::new(), Vec::new()),
             ai_edit: None,

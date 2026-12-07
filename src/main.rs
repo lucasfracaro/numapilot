@@ -100,6 +100,23 @@ enum Cmd {
     /// up | down | update | status | token | install-docker
     #[command(alias = "automacao")]
     Automation { action: String },
+    /// AI servers that are a command of this PC (Strata, ComfyUI...), off until turned on by hand:
+    /// list | on NAME | off NAME | remove NAME |
+    /// add NAME --port PORT --command COMMAND [--about TEXT] [--exclusive]
+    LocalServer {
+        action: String,
+        name: Option<String>,
+        #[arg(long)]
+        port: Option<u16>,
+        /// Shell command that keeps running while the server is on.
+        #[arg(long)]
+        command: Option<String>,
+        #[arg(long)]
+        about: Option<String>,
+        /// Fills the card: turning it on turns off the others marked like this.
+        #[arg(long)]
+        exclusive: bool,
+    },
     /// Menu shortcuts (submenu "numapilot AI") for the AI and lab tools on this PC:
     /// create | remove | list | names | name KEY [NAME] (lab, llm, datasci, automation;
     /// no NAME = the real container name again; renames the shortcuts already made)
@@ -755,6 +772,15 @@ fn real_main() -> Result<()> {
                 ),
             }
         }
+        Cmd::LocalServer {
+            action,
+            name,
+            port,
+            command,
+            about,
+            exclusive,
+        } => local_server(&action, name, port, command, about, exclusive)
+            .map_err(|e| anyhow::anyhow!(e)),
         Cmd::Automation { action } => {
             use numapilot::automation::{self, State};
             let mut log = |m: &str| println!("{m}");
@@ -5809,5 +5835,88 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
                 "ação desconhecida: {x} (list | show | remove | orphans | leftovers | upkeep)"
             )
         ),
+    }
+}
+
+/// `numapilot local-server`: the on/off servers of the AI server tab.
+fn local_server(
+    action: &str,
+    name: Option<String>,
+    port: Option<u16>,
+    command: Option<String>,
+    about: Option<String>,
+    exclusive: bool,
+) -> Result<(), String> {
+    use numapilot::localsrv::{self, LocalServer};
+    let mut list = localsrv::load()?;
+    if action == "list" {
+        for (s, on) in list.iter().zip(localsrv::running(&list)) {
+            let state = if on {
+                numapilot::t2!("on", "ligado")
+            } else {
+                numapilot::t2!("off", "desligado")
+            };
+            println!("{}: {state}  {}  {}", s.name, s.url(), s.about);
+        }
+        return Ok(());
+    }
+    let usage = || {
+        numapilot::i18n::tr(
+            "usage: numapilot local-server list | on NAME | off NAME | add NAME --port PORT [--about TEXT] [--exclusive] --command COMMAND | remove NAME",
+        )
+        .to_string()
+    };
+    let name = name.ok_or_else(usage)?;
+    if action == "add" {
+        let s = LocalServer {
+            name,
+            command: command.ok_or_else(usage)?,
+            port: port.ok_or_else(usage)?,
+            about: about.unwrap_or_default(),
+            exclusive,
+        };
+        s.check()?;
+        localsrv::upsert(&mut list, s);
+        return localsrv::save(&list).map_err(|e| e.to_string());
+    }
+    let slug = numapilot::launchers::slug(&name);
+    let at = list
+        .iter()
+        .position(|s| numapilot::launchers::slug(&s.name) == slug)
+        .ok_or_else(|| {
+            numapilot::tf!(
+                "no local server called {name}",
+                "nenhum servidor local chamado {name}"
+            )
+        })?;
+    let run = |argv: &[String]| -> Result<bool, String> {
+        std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .status()
+            .map(|s| s.success())
+            .map_err(|e| format!("{}: {e}", argv[0]))
+    };
+    let on = localsrv::running(&list)[at];
+    match action {
+        "on" if on => Ok(()),
+        "on" => {
+            let argv = list[at].up_argv(&list);
+            if run(&argv)? {
+                Ok(())
+            } else {
+                Err(numapilot::tf!("{name} did not start", "{name} não ligou"))
+            }
+        }
+        "off" | "remove" => {
+            if on && !run(&list[at].down_argv())? {
+                return Err(numapilot::tf!("{name} did not stop", "{name} não desligou"));
+            }
+            if action == "remove" {
+                list.remove(at);
+                localsrv::save(&list).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+        _ => Err(usage()),
     }
 }

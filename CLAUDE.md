@@ -499,3 +499,16 @@ e **Quiver Launcher** (4.x: pastas com `.quiver-version` em `apps` ou no `apps-f
 `~/.local/share/com.quiverlauncher.app`; 3.x: `apps.json` em `~/.local/share/QuiverLauncher`).
 Remover abre o lançador. Leitor do LevelDB conferido com banco real do classic-level (tabela com
 Snappy + log); Hydra e Quiver de verdade ainda não testados num PC.
+
+## Servidores de IA locais e IA no notebook (2026-12-07)
+
+`src/localsrv.rs`, seção "Servidores locais" no topo da aba Servidor de IA (`localsrv.rs` na
+interface), `numapilot local-server`; lista em `~/.config/gfx906-lab/local-servers.toml`. Pedido do
+Lucas: ligar e desligar só no botão, **nunca iniciar com o sistema** (unidade temporária do systemd,
+`numapilot-srv-NOME`). O liga/desliga roda numa thread, sem a janela de tarefa (ela cobria o botão).
+Notebook: tudo em `~/ia` (Strata, llama.cpp b13042 com CUDA 12.8, Qwen4-35B-A3B UD-IQ3_XXS,
+`qwen4.sh`). Medido na RTX 3070 Ti com o resto na RAM: Strata + MTP 90–117 tok/s, llama.cpp com
+`--cpu-moe --moe-cache-mib 3700` 50–59, só CPU 12. O `strata serve --profile` quer o arquivo de
+`~/.local/state/strata/launch/`, não o de `~/.config/strata/profiles`. **O deslocamento de clock da
+NVIDIA (+265 GPU / +150 memória) corrompia CUDA** (saída `/////`, Xid 13/43, também no Gemma); zerado com o ok do Lucas, não voltar sem pedir (valores antigos em
+`~/ia/numapilot-gpu-antes.json`). O undervolt automático testa com vkmark (gráficos), não com CUDA.
