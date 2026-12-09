@@ -524,3 +524,11 @@ ACE-Step 1.5 2 min de música em 25 s. VoxCPM2 (`~/ia/voz`): 10 s de fala em ~8 
 Inkling 8082, ComfyUI 8188, voz 8808, todos exclusivos. Parar o Strata lançado com `launch` só com
 `strata launch --stop` (matar o motor deixa o `launch` achando que ainda serve). A CPU do notebook chega
 a 97–99 °C nesses testes: vigiar CPU e GPU em teste longo.
+Qwen4 trocado (2026-12-09, pedido do Lucas pelo vídeo "14 Ways to Run Qwen 4 35B" da RepoChad): o
+botão usa o **GSQ-RCO IQ3_XXS** (ISTA-DASLab, 15,5 GB; o 2º arquivo é um link para a tabela n-gram do
+UD-IQ3_XXS, a mesma para todos os builds) no Strata 0.2.29 (`~/ia/strata/qwen4-gsq-1m.json`, 1M, KV
+q4_0): 86–130 tok/s (média 106 contra 95 do UD-IQ3_XXS) e leitura 2,7× mais rápida (~1.800 tok/s;
+458 mil tokens em 6 min, 3/3 fatos). Strata 0.2.28 → 0.2.29 e o DFlash2 empataram com o MTP
+(DFlash2: +código, −texto). RustingStrata não testado (rodar o binário baixado foi bloqueado); pelos
+números dele fica abaixo. Primeiros minutos depois de ligar são lentos (23–50 tok/s) até o cache de
+disco esquentar. Com o GSQ a CPU passa de 95 °C por mais tempo em leituras longas (chegou a 100 °C).
