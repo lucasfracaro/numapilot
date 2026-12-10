@@ -532,3 +532,10 @@ q4_0): 86–130 tok/s (média 106 contra 95 do UD-IQ3_XXS) e leitura 2,7× mais 
 (DFlash2: +código, −texto). RustingStrata não testado (rodar o binário baixado foi bloqueado); pelos
 números dele fica abaixo. Primeiros minutos depois de ligar são lentos (23–50 tok/s) até o cache de
 disco esquentar. Com o GSQ a CPU passa de 95 °C por mais tempo em leituras longas (chegou a 100 °C).
+
+Inkling mais rápido (2026-12-10): o botão continua no SQ-10 sem rascunho. Com o DFlash2 ligado caiu para
+11–22 tok/s (tira VRAM dos especialistas); 128K não muda (29–35); turbo/turbo-max passam de 95 °C na CPU.
+Qwen4 antigo (UD-IQ3_XXS 00001) apagado; o 00002 fica (tabela n-gram usada pelo GSQ). HappyWan é API
+fechada, sem pesos. Vídeo: Wan2.2-TI2V-5B no ComfyUI (arquivos oficiais Comfy-Org, workflow "Video Wan2.2
+TI2V-5B"): 832×480 com 5 s (121 quadros) em ~4 min, VRAM ~7,5 GB, texto ou imagem; 1280×704 leva ~10 min
+só de amostragem e passa de 95 °C na CPU (a trava parou duas vezes).
