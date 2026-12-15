@@ -539,3 +539,8 @@ Qwen4 antigo (UD-IQ3_XXS 00001) apagado; o 00002 fica (tabela n-gram usada pelo 
 fechada, sem pesos. Vídeo: Wan2.2-TI2V-5B no ComfyUI (arquivos oficiais Comfy-Org, workflow "Video Wan2.2
 TI2V-5B"): 832×480 com 5 s (121 quadros) em ~4 min, VRAM ~7,5 GB, texto ou imagem; 1280×704 leva ~10 min
 só de amostragem e passa de 95 °C na CPU (a trava parou duas vezes).
+tandem.cpp (2026-12-15, v0.4.0, patch do llama.cpp f5222f25c; em `~/ia/tandem.cpp`, compilado para sm_86 com
+`-DLLAMA_USE_PREBUILT_UI=OFF` e o tokenizador `qwen4` portado do PR #33626): no Qwen4 GSQ-RCO a 32K gera 64–70 tok/s,
+com o MTP embutido 54–95 (média 74), contra 86–130 (média 106) do Strata no mesmo dia; lê prompts de 6 mil tokens 2×
+mais rápido (1.650 contra 770 tok/s), mas a CPU vai a 100 °C (divide os especialistas com a CPU) e ele ignora SIGTERM
+(matar com SIGKILL). Botão continua no Strata.
