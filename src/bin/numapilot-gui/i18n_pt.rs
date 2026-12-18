@@ -1181,8 +1181,8 @@ pub const PT: &[(&str, &str)] = &[
     ("AI server log", "Log do servidor de IA"),
     ("View log", "Ver log"),
     (
-        "Tests 1 or all GPUs, layer or row split, flash attention and q8_0 cache with the chosen model and saves the fastest combination. With the server stopped; takes a few minutes.",
-        "Testa 1 ou todas as GPUs, divisão por camadas ou linhas, flash attention e cache q8_0 com o modelo escolhido e grava a combinação mais rápida. Com o servidor parado; leva alguns minutos.",
+        "Tests 1 or all GPUs, layer or row split, flash attention and q8_0/q4_0 cache with the chosen model, then MTP (multi-token prediction) and several conversations at once on the server, and saves the fastest combination. With the server stopped; takes a few minutes.",
+        "Testa 1 ou todas as GPUs, divisão por camadas ou linhas, flash attention e cache q8_0/q4_0 com o modelo escolhido, depois o MTP (previsão de vários tokens) e várias conversas ao mesmo tempo no servidor, e grava a combinação mais rápida. Com o servidor parado; leva alguns minutos.",
     ),
     ("Optimize (tokens/s)", "Otimizar (tokens/s)"),
     ("Updating llama.cpp", "Atualizando o llama.cpp"),
@@ -1200,6 +1200,11 @@ pub const PT: &[(&str, &str)] = &[
     ("Extra arguments", "Argumentos extras"),
     ("Port", "Porta"),
     ("Context (tokens)", "Contexto (tokens)"),
+    ("Conversations at once", "Conversas ao mesmo tempo"),
+    (
+        "Parallel slots (-np) for several agents or chats. The context above is split among them; the optimizer shows how many tokens/s they add up to.",
+        "Vagas paralelas (-np) para vários agentes ou chats. O contexto acima é dividido entre elas; o otimizador mostra quantos tokens/s elas somam.",
+    ),
     ("Both MI50s (split model)", "As duas MI50 (modelo dividido)"),
     ("Model", "Modelo"),
     ("Models folder", "Pasta dos modelos"),

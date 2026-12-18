@@ -512,3 +512,8 @@ Notebook: tudo em `~/ia` (Strata, llama.cpp b13042 com CUDA 12.8, Qwen4-35B-A3B 
 `~/.local/state/strata/launch/`, não o de `~/.config/strata/profiles`. **O deslocamento de clock da
 NVIDIA (+265 GPU / +150 memória) corrompia CUDA** (saída `/////`, Xid 13/43, também no Gemma); zerado com o ok do Lucas, não voltar sem pedir (valores antigos em
 `~/ia/numapilot-gpu-antes.json`). O undervolt automático testa com vkmark (gráficos), não com CUDA.
+`gfx906-rocm llm tune` (2026-12-18): llama-bench testa também o cache q4_0 (só fica se for >2% mais
+rápido) e uma 2ª fase no llama-server (`llm_tune_server`, porta 18099) mede MTP
+(`--spec-type draft-mtp --spec-draft-n-max 2`, entra se >3% mais rápido) e 2/4/`LLM_PARALLEL`
+conversas somadas; `LLM_PARALLEL` vira `--parallel` no `llm up` (o `-c` é dividido entre elas).
+Testado só com servidor falso; falta medir nas MI50 (Qwen4-35B-A3B Q8_0 cabe nas duas).

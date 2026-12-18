@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **AI server: MTP, q4_0 cache and several conversations** (`gfx906-rocm llm tune`, AI server tab).
+  The llama-bench phase also tries the q4_0 KV cache (kept only when clearly faster, since it is
+  there for long contexts). A second phase on llama-server measures MTP (`--spec-type draft-mtp
+  --spec-draft-n-max 2`, saved when it is 3% faster in one conversation) and the total tokens/s of
+  2, 4 and `LLM_PARALLEL` conversations at once. New setting `LLM_PARALLEL` ("Conversations at
+  once" in the tab): `llm up` passes `--parallel`, and `LLM_CTX` is split among them; the context
+  field now goes up to 1M tokens. `LLM_TUNE_SERVER=0` skips the second phase.
 - **Local AI servers** (`src/localsrv.rs`, top of the AI server tab, `numapilot local-server
   list|on|off|add|remove`): one on/off button per AI program installed on this PC outside the
   llama.cpp container (Strata, ComfyUI...). Each one is a command, a port and a description, run as
