@@ -40,6 +40,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("LLM_MODEL", ""),
     ("LLM_GPU", "compute:all"),
     ("LLM_CTX", "16384"),
+    ("LLM_PARALLEL", "1"),
     ("LLM_PORT", "8080"),
     ("LLM_ARGS", ""),
     ("LLM_AUTOSTART", "1"),

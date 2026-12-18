@@ -39,9 +39,11 @@ LLM_MODELS="$HOME/models"
 LLM_MODEL=""           # arquivo .gguf dentro de LLM_MODELS
 LLM_GPU="compute:all"  # GPUs (sintaxe do numapilot): compute:all | gfx906-0 | gfx906-1
 LLM_CTX=16384
+LLM_PARALLEL=1         # conversas ao mesmo tempo (agentes); o LLM_CTX é dividido entre elas
 LLM_PORT=8080
 LLM_BIND="127.0.0.1"
 LLM_ARGS=""            # argumentos extras do llama-server
+LLM_TUNE_SERVER=1      # 1 = o "llm tune" também mede MTP e conversas simultâneas no llama-server
 LLM_AUTOSTART=1        # 1 = o servidor de IA volta sozinho depois de reiniciar o PC; 0 = só quando pedido
 UPDATE_LOG="${XDG_STATE_HOME:-$HOME/.local/state}/gfx906-lab/updates.log"
 # Atualização: "auto" = instala sozinho o que passar na validação; "aviso" = só avisa que há versão nova.
@@ -143,7 +145,8 @@ Uso: gfx906-rocm <comando> [args]
   llm [comando]                servidor de IA (llama.cpp nas MI50, API compatível com OpenAI):
                                  models | up [modelo.gguf] | down | info | logs | update [--check]
                                  tune [modelo.gguf]: testa as combinações (1 ou todas as GPUs,
-                                 divisão por camadas/linhas, flash attention, cache q8_0) e grava
+                                 divisão por camadas/linhas, flash attention, cache q8_0/q4_0),
+                                 depois MTP e conversas simultâneas no llama-server, e grava
                                  a mais rápida em tokens/s; o "up" passa a usar
   check                        procura versões novas sem mudar nada
   validate [lab|llm|image]     valida as versões em uso nas GPUs e grava como referência
@@ -775,6 +778,8 @@ llm_run() {
     fi
     # shellcheck disable=SC2206
     [[ -n $LLM_TUNED_ARGS ]] && srv+=($LLM_TUNED_ARGS)
+    # Several conversations (agents) at once: llama.cpp splits -c among them.
+    ((${LLM_PARALLEL:-1} > 1)) && srv+=(--parallel "$LLM_PARALLEL")
     # shellcheck disable=SC2206
     [[ -n $LLM_ARGS ]] && srv+=($LLM_ARGS)
     # shellcheck disable=SC2016
@@ -954,7 +959,7 @@ llm_tune() { # [modelo]: mede as combinações com o llama-bench e grava a mais 
         [[ $g == all ]] && ((ngpu > 1)) && sms=("layer" "row")
         local sm
         for sm in "${sms[@]}"; do
-            for fa in "0|f16" "1|f16" "1|q8_0"; do
+            for fa in "0|f16" "1|f16" "1|q8_0" "1|q4_0"; do
                 combos+=("$g|$sm|$fa")
             done
         done
@@ -986,7 +991,9 @@ print("%.1f %.1f" % (tg[0] if tg else 0, pp[0] if pp else 0))
             echo "gera $tg tok/s, prompt $pp tok/s" >&2
             echo "$c|$tg|$pp" >>"$tmp/res"
             # melhor = mais rápido para gerar; empate (até 2%) decide pelo prompt
-            if python3 -c 'import sys; tg,pp,btg,bpp=map(float,sys.argv[1:]); sys.exit(0 if tg>btg*1.02 or (tg>=btg*0.98 and pp>bpp) else 1)' "$tg" "$pp" "$best_tg" "$best_pp"; then
+            if python3 -c 'import sys; tg,pp,btg,bpp=map(float,sys.argv[1:]); sys.exit(0 if tg>btg*1.02 or (tg>=btg*0.98 and pp>bpp) else 1)' "$tg" "$pp" "$best_tg" "$best_pp" &&
+                # q4_0 loses a little quality: it is there for long contexts, so a tie keeps q8_0/f16
+                { [[ $kv != q4_0 ]] || python3 -c 'import sys; a,b=map(float,sys.argv[1:]); sys.exit(0 if a>b*1.02 else 1)' "$tg" "$best_tg"; }; then
                 best=$c best_tg=$tg best_pp=$pp
             fi
         else
@@ -1010,8 +1017,121 @@ print("%.1f %.1f" % (tg[0] if tg else 0, pp[0] if pp else 0))
     } >"$f"
     sort -t'|' -k5 -gr "$tmp/res" >"${f%.env}.results"
     rm -rf "$tmp"
-    info "melhor: $([[ $g == one ]] && echo '1 GPU' || echo "$ngpu GPUs"), $sargs: $best_tg tok/s (prompt $best_pp)"
+    if [[ ${LLM_TUNE_SERVER:-1} == 1 ]]; then
+        llm_tune_server "$model" "$img" "$g" "$sargs" "$best_tg" "$f"
+        # shellcheck source=/dev/null
+        source "$f"
+        sargs=$LLM_TUNED_ARGS
+    fi
+    info "melhor: $([[ $g == one ]] && echo '1 GPU' || echo "$ngpu GPUs"), $sargs ($(sed -n 's/^# geração //p' "$f"))"
     info "gravado em $f; o próximo 'gfx906-rocm llm up $model' usa isto (apague o arquivo para voltar ao padrão)"
+}
+
+# Second tuning phase, on llama-server (llama-bench has neither speculative decoding nor slots):
+# MTP on/off with one conversation, then total tokens/s with several conversations at once.
+# MTP needs a model whose GGUF carries the MTP head (Qwen4-35B-A3B does) and llama.cpp b12969+.
+llm_tune_server() { # model image one|all base-args bench-tg tune-file
+    local model=$1 img=$2 g=$3 base=$4 bench_tg=$5 f=$6 eng port=${LLM_TUNE_PORT:-18099}
+    local name="$LLM_NAME-tune" mtp="--spec-type draft-mtp --spec-draft-n-max ${LLM_TUNE_MTP_N:-2}"
+    eng=$(engine)
+    local args env=()
+    mapfile -t args < <(gpu_args)
+    mapfile -t -O "${#args[@]}" args < <(stack_env)
+    [[ $g == one ]] && env=(-e HIP_VISIBLE_DEVICES=0 -e CUDA_VISIBLE_DEVICES=0 -e GGML_VK_VISIBLE_DEVICES=0)
+    # starts the server with these extra args and N slots; prints "single total" tok/s
+    tune_run() {
+        local extra=$1 np=$2 i
+        "$eng" rm -f "$name" >/dev/null 2>&1 || true
+        # shellcheck disable=SC2016,SC2086
+        "$eng" run -d --rm --name "$name" "${args[@]}" "${env[@]}" -p "127.0.0.1:$port:8080" \
+            -v "$LLM_MODELS:/models:ro" --entrypoint sh "$img" -c \
+            'exec "$(command -v llama-server || echo /app/llama-server)" "$@"' llama-server \
+            -m "/models/$model" --host 0.0.0.0 --port 8080 -ngl 999 -c $((4096 * np)) --jinja \
+            --parallel "$np" $base $extra >/dev/null 2>&1 || return 1
+        for i in $(seq 1 300); do
+            [[ $(curl -fsS --noproxy "*" --max-time 3 "http://127.0.0.1:$port/health" 2>/dev/null) == *'"ok"'* ]] && break
+            [[ $("$eng" inspect -f '{{.State.Running}}' "$name" 2>/dev/null) == true ]] || return 1
+            sleep 2
+        done
+        python3 -I -c '
+import json, sys, threading, time, urllib.request
+port, n = sys.argv[1], int(sys.argv[2])
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+prompt = ("Write a Python module that reads a CSV file of sales (date, region, product, amount), "
+          "groups the totals by month and region, and prints a sorted report. Include type hints, "
+          "docstrings and unit tests with pytest.")
+def ask(out, i):
+    body = json.dumps({"messages": [{"role": "user", "content": prompt + " Variant %d." % i}],
+                       "max_tokens": 256, "temperature": 0}).encode()
+    req = urllib.request.Request("http://127.0.0.1:%s/v1/chat/completions" % port, body,
+                                 {"Content-Type": "application/json"})
+    t = time.time()
+    with opener.open(req, timeout=600) as r:
+        d = json.load(r)
+    toks = d.get("usage", {}).get("completion_tokens", 0)
+    out.append((toks, d.get("timings", {}).get("predicted_per_second") or toks / (time.time() - t)))
+def batch():
+    out = []
+    ths = [threading.Thread(target=ask, args=(out, i)) for i in range(n)]
+    t = time.time()
+    for th in ths: th.start()
+    for th in ths: th.join()
+    if len(out) < n: raise SystemExit(1)
+    return sum(o[1] for o in out) / n, sum(o[0] for o in out) / (time.time() - t)
+batch()  # warm-up
+r = [batch() for _ in range(2)]
+print("%.1f %.1f" % (sum(x[0] for x in r) / 2, sum(x[1] for x in r) / 2))
+' "$port" "$np" 2>/dev/null
+    }
+    local res one_off one_on use_mtp="" np best_np=1 best_total
+    info "medindo no llama-server: MTP e conversas simultâneas (carrega o modelo algumas vezes)"
+    printf '  MTP desligado, 1 conversa ... ' >&2
+    if res=$(tune_run "" 1); then
+        read -r one_off _ <<<"$res"
+        echo "gera $one_off tok/s" >&2
+    else
+        echo "falhou" >&2
+        "$eng" rm -f "$name" >/dev/null 2>&1 || true
+        return 0
+    fi
+    printf '  MTP ligado, 1 conversa ... ' >&2
+    if res=$(tune_run "$mtp" 1); then
+        read -r one_on _ <<<"$res"
+        echo "gera $one_on tok/s" >&2
+        python3 -c 'import sys; a,b=map(float,sys.argv[1:]); sys.exit(0 if b>a*1.03 else 1)' "$one_off" "$one_on" && use_mtp=$mtp
+    else
+        echo "não rodou (modelo sem a cabeça de MTP ou llama.cpp antigo)" >&2
+    fi
+    local single=$one_off
+    [[ -n $use_mtp ]] && single=$one_on
+    best_total=$single
+    : >"${f%.env}.parallel"
+    echo "1|$single|$single" >>"${f%.env}.parallel"
+    for np in 2 4 ${LLM_PARALLEL:-1}; do
+        ((np > 1)) || continue
+        grep -q "^$np|" "${f%.env}.parallel" && continue
+        printf '  %d conversas ao mesmo tempo ... ' "$np" >&2
+        if res=$(tune_run "$use_mtp" "$np"); then
+            local s t
+            read -r s t <<<"$res"
+            echo "cada uma $s tok/s, somadas $t tok/s" >&2
+            echo "$np|$s|$t" >>"${f%.env}.parallel"
+            python3 -c 'import sys; a,b=map(float,sys.argv[1:]); sys.exit(0 if b>a*1.05 else 1)' "$best_total" "$t" && best_np=$np best_total=$t
+        else
+            echo "falhou (memória insuficiente?)" >&2
+        fi
+    done
+    "$eng" rm -f "$name" >/dev/null 2>&1 || true
+    {
+        echo "# gfx906-rocm llm tune $(date -Iseconds) imagem $img"
+        echo "# geração $single tok/s$([[ -n $use_mtp ]] && echo " com MTP (sem: $one_off)"), llama-bench $bench_tg"
+        echo "# conversas simultâneas: $best_np somam $best_total tok/s (LLM_PARALLEL; o LLM_CTX é dividido entre elas)"
+        echo "LLM_TUNED_ARGS=\"$base${use_mtp:+ $use_mtp}\""
+        echo "LLM_TUNED_ONE=$([[ $g == one ]] && echo 1 || echo 0)"
+    } >"$f"
+    [[ -n $use_mtp ]] && info "MTP ligado: $one_off → $one_on tok/s numa conversa"
+    ((best_np > 1)) && info "com LLM_PARALLEL=$best_np as conversas somam $best_total tok/s (o \"up\" não muda isso sozinho)"
+    return 0
 }
 
 stack_env() { # variáveis extras por placa (uma linha cada)

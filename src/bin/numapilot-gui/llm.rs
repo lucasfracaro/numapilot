@@ -13,6 +13,7 @@ const KEYS: &[&str] = &[
     "LLM_MODEL",
     "LLM_GPU",
     "LLM_CTX",
+    "LLM_PARALLEL",
     "LLM_PORT",
     "LLM_ARGS",
     "LLM_AUTOSTART",
@@ -160,12 +161,25 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
             if ui
                 .add(
                     egui::DragValue::new(&mut ctx)
-                        .range(2048..=262144)
+                        .range(2048..=1048576)
                         .speed(1024),
                 )
                 .changed()
             {
                 cfg.set("LLM_CTX", &ctx.to_string());
+            }
+            ui.end_row();
+
+            ui.label(crate::i18n::tr("Conversations at once"));
+            let mut np: u32 = cfg.get("LLM_PARALLEL").parse().unwrap_or(1);
+            if ui
+                .add(egui::DragValue::new(&mut np).range(1..=16))
+                .on_hover_text(crate::i18n::tr(
+                    "Parallel slots (-np) for several agents or chats. The context above is split among them; the optimizer shows how many tokens/s they add up to.",
+                ))
+                .changed()
+            {
+                cfg.set("LLM_PARALLEL", &np.to_string());
             }
             ui.end_row();
 
@@ -256,6 +270,24 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
                 ))
                 .color(crate::theme::ok()),
             );
+            // "# conversas simultâneas: N somam X tok/s (...)" from the server phase of `llm tune`
+            if let Some((n, total)) = t
+                .lines()
+                .find_map(|l| l.strip_prefix("# conversas simultâneas: "))
+                .and_then(|l| {
+                    let mut w = l.split_whitespace();
+                    Some((w.next()?.to_string(), w.nth(1)?.to_string()))
+                })
+                .filter(|(n, _)| n != "1")
+            {
+                ui.label(
+                    RichText::new(crate::tf!(
+                        "{n} conversations at once add up to {total} tokens/s",
+                        "{n} conversas ao mesmo tempo somam {total} tokens/s"
+                    ))
+                    .color(crate::theme::ok()),
+                );
+            }
         }
     }
     ui.add_space(6.0);
@@ -294,7 +326,7 @@ fn body(app: &mut App, ui: &mut egui::Ui) {
         }
         if ui
             .add_enabled(has_model && state.is_none(), egui::Button::new(crate::i18n::tr("Optimize (tokens/s)")))
-            .on_hover_text(crate::i18n::tr("Tests 1 or all GPUs, layer or row split, flash attention and q8_0 cache with the chosen model and saves the fastest combination. With the server stopped; takes a few minutes."))
+            .on_hover_text(crate::i18n::tr("Tests 1 or all GPUs, layer or row split, flash attention and q8_0/q4_0 cache with the chosen model, then MTP (multi-token prediction) and several conversations at once on the server, and saves the fastest combination. With the server stopped; takes a few minutes."))
             .clicked()
         {
             save(app, &cfg);

@@ -572,12 +572,15 @@ sudo pacman -S podman
 gfx906-rocm lab up            # lab: JupyterLab :8888, VS Code :8443, SSH :2222
 gfx906-rocm lab test          # does PyTorch see the GPUs? does it compute on each one?
 gfx906-rocm llm up model.gguf    # AI server (models in ~/models)
-gfx906-rocm llm tune model.gguf  # finds the fastest combination (tokens/s)
+gfx906-rocm llm tune model.gguf  # finds the fastest combination (tokens/s), MTP included
 gfx906-rocm check             # is there a new version? (changes nothing)
 gfx906-rocm lab update        # builds alongside, validates on the GPUs and only switches if it passes
 gfx906-rocm history           # each update with its result and performance
 ```
 
+- **Faster AI server**: `llm tune` also tries the q4_0 cache (long contexts in little VRAM),
+  MTP (multi-token prediction; models whose GGUF carries the MTP head, such as Qwen4-35B-A3B) and
+  several conversations at once (`LLM_PARALLEL`, for agents; `LLM_CTX` is split among them).
 - **Lab**: numpy, pandas, polars, duckdb, scikit-learn, xgboost, lightgbm, transformers, datasets,
   accelerate, peft, lightning, timm, JupyterLab, code-server, ruff, pytest; projects in `~/lab`,
   models in the host's Hugging Face cache. The image's PyTorch stays pinned.

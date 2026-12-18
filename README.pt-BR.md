@@ -558,12 +558,16 @@ sudo pacman -S podman
 gfx906-rocm lab up            # laboratório: JupyterLab :8888, VS Code :8443, SSH :2222
 gfx906-rocm lab test          # PyTorch enxerga as GPUs? faz conta em cada uma?
 gfx906-rocm llm up modelo.gguf   # servidor de IA (modelos em ~/models)
-gfx906-rocm llm tune modelo.gguf # acha a combinação mais rápida (tokens/s)
+gfx906-rocm llm tune modelo.gguf # acha a combinação mais rápida (tokens/s), com MTP
 gfx906-rocm check             # há versão nova? (sem mudar nada)
 gfx906-rocm lab update        # constrói ao lado, valida nas GPUs e só troca se passar
 gfx906-rocm history           # cada atualização com o resultado e o desempenho
 ```
 
+- **Servidor de IA mais rápido**: o `llm tune` também testa o cache q4_0 (contextos longos em pouca
+  VRAM), o MTP (previsão de vários tokens; modelos cujo GGUF traz a cabeça de MTP, como o
+  Qwen4-35B-A3B) e várias conversas ao mesmo tempo (`LLM_PARALLEL`, para agentes; o `LLM_CTX` é
+  dividido entre elas).
 - **Laboratório**: numpy, pandas, polars, duckdb, scikit-learn, xgboost, lightgbm, transformers,
   datasets, accelerate, peft, lightning, timm, JupyterLab, code-server, ruff, pytest; projetos em
   `~/lab`, modelos no cache do Hugging Face do host. O PyTorch da imagem fica travado.
