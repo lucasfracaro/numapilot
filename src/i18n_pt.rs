@@ -2047,4 +2047,16 @@ pub const PT: &[(&str, &str)] = &[
         "usage: numapilot local-server list | on NAME | off NAME | add NAME --port PORT [--about TEXT] [--exclusive] --command COMMAND | remove NAME",
         "uso: numapilot local-server list | on NOME | off NOME | add NOME --port PORTA [--about TEXTO] [--exclusive] --command COMANDO | remove NOME",
     ),
+    (
+        "Hermes Agent is not installed (Install button or numapilot agent install).",
+        "O Hermes Agent não está instalado (botão Instalar ou numapilot agent install).",
+    ),
+    (
+        "No local LLM to use: add a local server or choose a model for the llama.cpp AI server.",
+        "Nenhum LLM local para usar: adicione um servidor local ou escolha um modelo para o servidor de IA llama.cpp.",
+    ),
+    (
+        "usage: numapilot agent status | install | on [SOURCE] | off | log | sources",
+        "uso: numapilot agent status | install | on [FONTE] | off | log | sources",
+    ),
 ];

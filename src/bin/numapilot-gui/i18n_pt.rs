@@ -2815,4 +2815,37 @@ pub const PT: &[(&str, &str)] = &[
         "Remove unused Flatpak runtimes",
         "Remover runtimes do Flatpak sem uso",
     ),
+    ("AI agent", "Agente de IA"),
+    (
+        "Hermes Agent (Nous Research): an assistant that runs commands, edits files, browses \
+             and learns skills, using the LLM of this PC chosen below. Off until you click.",
+        "Hermes Agent (Nous Research): um assistente que roda comandos, edita arquivos, navega \
+             e aprende habilidades, usando o LLM deste PC escolhido abaixo. Fica desligado até você clicar.",
+    ),
+    ("Install it first", "Instale antes"),
+    (
+        "Turn the agent off (the model stays on: it has its own button)",
+        "Desligar o agente (o modelo continua ligado: ele tem o próprio botão)",
+    ),
+    (
+        "Turn it on (turns on the chosen model first if it is off)",
+        "Ligar (liga antes o modelo escolhido, se estiver desligado)",
+    ),
+    ("terminal", "terminal"),
+    (
+        "Hermes' own terminal interface",
+        "Interface de terminal do próprio Hermes",
+    ),
+    ("docs", "documentação"),
+    ("LLM", "LLM"),
+    (
+        "none: add a local server above",
+        "nenhum: adicione um servidor local acima",
+    ),
+    ("model id", "id do modelo"),
+    (
+        "Empty = the model the server lists first (/v1/models)",
+        "Vazio = o primeiro modelo que o servidor lista (/v1/models)",
+    ),
+    ("Port of the agent's web page", "Porta da página do agente"),
 ];

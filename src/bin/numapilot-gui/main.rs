@@ -1,6 +1,7 @@
 //! numapilot-gui: graphical choice of CPU (socket) and GPU per program.
 //! The daemon maps the running programs; here you change the hardware of each one.
 
+mod agent;
 mod anr;
 mod bg;
 mod checklist;
@@ -488,6 +489,7 @@ pub(crate) struct App {
     pub(crate) llm_presets: Option<Vec<numapilot::labcfg::LlmPreset>>,
     pub(crate) llm_preset_name: String,
     pub(crate) local_srv: localsrv::State,
+    pub(crate) agent: agent::State,
     pub(crate) ai_apps: Option<Vec<numapilot::aiapps::AiApp>>,
     /// CPU models: when last read, which are running, which answer on their port (loaded).
     pub(crate) ai_running: (Option<std::time::Instant>, Vec<bool>, Vec<bool>),
@@ -667,6 +669,7 @@ impl App {
             llm_presets: None,
             llm_preset_name: String::new(),
             local_srv: Default::default(),
+            agent: Default::default(),
             ai_apps: None,
             ai_running: (None, Vec::new(), Vec::new()),
             ai_edit: None,

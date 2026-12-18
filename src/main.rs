@@ -117,6 +117,13 @@ enum Cmd {
         #[arg(long)]
         exclusive: bool,
     },
+    /// AI agent (Hermes Agent) on one of this PC's LLMs, off until turned on by hand:
+    /// status | install | on [SOURCE] | off | log | sources
+    Agent {
+        action: String,
+        /// Which LLM (`numapilot agent sources`); saved for the next time.
+        source: Option<String>,
+    },
     /// Menu shortcuts (submenu "numapilot AI") for the AI and lab tools on this PC:
     /// create | remove | list | names | name KEY [NAME] (lab, llm, datasci, automation;
     /// no NAME = the real container name again; renames the shortcuts already made)
@@ -772,6 +779,7 @@ fn real_main() -> Result<()> {
                 ),
             }
         }
+        Cmd::Agent { action, source } => agent_cmd(&action, source).map_err(|e| anyhow::anyhow!(e)),
         Cmd::LocalServer {
             action,
             name,
@@ -5835,6 +5843,89 @@ fn cmd_apps(action: &str, args: &[String], o: AppsOpts) -> Result<()> {
                 "ação desconhecida: {x} (list | show | remove | orphans | leftovers | upkeep)"
             )
         ),
+    }
+}
+
+/// `numapilot agent`: Hermes Agent on one of this PC's LLMs.
+fn agent_cmd(action: &str, source: Option<String>) -> Result<(), String> {
+    use numapilot::agent;
+    let mut cfg = agent::load();
+    let list = agent::sources();
+    match action {
+        "sources" => {
+            let cur = agent::pick(&cfg, &list).map(|s| s.key.clone());
+            for s in &list {
+                let mark = if Some(&s.key) == cur.as_ref() {
+                    "*"
+                } else {
+                    " "
+                };
+                println!("{mark} {}  {}  {}", s.key, s.label, s.base_url());
+            }
+            Ok(())
+        }
+        "status" => {
+            let state = if agent::running() {
+                numapilot::t2!("on", "ligado")
+            } else {
+                numapilot::t2!("off", "desligado")
+            };
+            let bin = agent::hermes_bin()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| numapilot::t2!("not installed", "não instalado").into());
+            let model = agent::pick(&cfg, &list)
+                .map(|s| s.label.clone())
+                .unwrap_or_else(|| "-".into());
+            println!("Hermes Agent: {state}  {}", agent::url(&cfg));
+            println!("hermes: {bin}");
+            println!("LLM: {model}");
+            Ok(())
+        }
+        "install" => std::process::Command::new("sh")
+            .args(["-c", &agent::install_script()])
+            .status()
+            .map_err(|e| e.to_string())
+            .and_then(|s| {
+                if s.success() {
+                    Ok(())
+                } else {
+                    Err(numapilot::t2!("install failed", "a instalação falhou").into())
+                }
+            }),
+        "on" => {
+            if let Some(src) = source {
+                let key = list
+                    .iter()
+                    .find(|s| {
+                        s.key == src
+                            || numapilot::launchers::slug(&s.label)
+                                == numapilot::launchers::slug(&src)
+                            || s.key == format!("srv:{}", numapilot::launchers::slug(&src))
+                    })
+                    .map(|s| s.key.clone())
+                    .ok_or_else(|| {
+                        numapilot::tf!(
+                            "no LLM called {src} (numapilot agent sources)",
+                            "nenhum LLM chamado {src} (numapilot agent sources)"
+                        )
+                    })?;
+                cfg.source = key;
+                agent::save(&cfg).map_err(|e| e.to_string())?;
+            }
+            agent::up(&cfg, &mut |l| println!("{l}"))?;
+            println!("{}", agent::url(&cfg));
+            Ok(())
+        }
+        "off" => agent::down(),
+        "log" => std::process::Command::new(&agent::log_argv()[0])
+            .args(&agent::log_argv()[1..])
+            .status()
+            .map(|_| ())
+            .map_err(|e| e.to_string()),
+        _ => Err(numapilot::i18n::tr(
+            "usage: numapilot agent status | install | on [SOURCE] | off | log | sources",
+        )
+        .to_string()),
     }
 }
 

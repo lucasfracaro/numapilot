@@ -407,6 +407,13 @@ link PCIe e Resizable BAR.
   desligado, carregando ou ligado; nada inicia com o PC. "Enche a placa" desliga antes os outros
   iguais. CLI: `numapilot local-server list|on NOME|off NOME|remove NOME|add NOME --port PORTA
   --command COMANDO [--about TEXTO] [--exclusive]`.
+- **Agente de IA** (aba Servidor de IA, abaixo dos servidores locais): [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+  (Nous Research, MIT) usando um LLM deste PC, o servidor de IA llama.cpp ou um servidor local. O
+  botão liga antes o modelo escolhido se estiver desligado, aponta o Hermes para ele (`hermes config
+  set`, endpoint compatível com OpenAI) e roda o gateway dele como unidade temporária do usuário
+  (página em :9120, e um botão "terminal"); nunca inicia com o PC, e desligar deixa o modelo ligado.
+  "Instalar" roda o instalador oficial num terminal. Use um modelo com chamada de ferramentas (Qwen
+  4, Gemma 4...). CLI: `numapilot agent status|install|on [FONTE]|off|log|sources`.
 - **Streaming**: liga o Sunshine e escolhe a GPU e o codificador (VA-API, NVENC, Quick Sync ou
   software).
 

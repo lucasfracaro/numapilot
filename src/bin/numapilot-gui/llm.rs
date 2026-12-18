@@ -28,6 +28,7 @@ pub fn ui(app: &mut App, ui: &mut egui::Ui) {
 fn body(app: &mut App, ui: &mut egui::Ui) {
     crate::lab::shortcuts_row(app, ui);
     crate::localsrv::ui(app, ui);
+    crate::agent::ui(app, ui);
     if app.llm_cfg.is_none() {
         app.llm_cfg = Some(LabSettings::load());
     }

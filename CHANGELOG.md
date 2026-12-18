@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **AI agent** (`src/agent.rs`, AI server tab, `numapilot agent status|install|on|off|log|sources`):
+  Hermes Agent (Nous Research) on one of this PC's LLMs (llama.cpp AI server or a local server).
+  The on button turns the model on first when it is off, waits for `/v1/models`, sets Hermes to that
+  custom endpoint and runs `hermes gateway run --external-supervisor` as a transient systemd user
+  unit (web page on :9120). Never enabled; off leaves the model on.
 - **Local AI servers** (`src/localsrv.rs`, top of the AI server tab, `numapilot local-server
   list|on|off|add|remove`): one on/off button per AI program installed on this PC outside the
   llama.cpp container (Strata, ComfyUI...). Each one is a command, a port and a description, run as

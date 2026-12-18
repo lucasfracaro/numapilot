@@ -1,5 +1,6 @@
 //! numapilot: chooses NUMA socket, memory and GPU for each program.
 pub mod acer;
+pub mod agent;
 pub mod aiapps;
 pub mod anr;
 pub mod apps;

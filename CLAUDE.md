@@ -512,3 +512,15 @@ Notebook: tudo em `~/ia` (Strata, llama.cpp b13042 com CUDA 12.8, Qwen4-35B-A3B 
 `~/.local/state/strata/launch/`, não o de `~/.config/strata/profiles`. **O deslocamento de clock da
 NVIDIA (+265 GPU / +150 memória) corrompia CUDA** (saída `/////`, Xid 13/43, também no Gemma); zerado com o ok do Lucas, não voltar sem pedir (valores antigos em
 `~/ia/numapilot-gpu-antes.json`). O undervolt automático testa com vkmark (gráficos), não com CUDA.
+
+## Agente de IA (2026-12-18)
+
+`src/agent.rs` + `agent.rs` na interface (aba Servidor de IA, abaixo dos servidores locais),
+`numapilot agent`. Vídeo do Lucas: "Uncensored Qwen 4 + Hermes Agent" → **Hermes Agent** (Nous
+Research, MIT, instalador oficial em `~/.hermes`, binário `~/.local/bin/hermes`). Ligar: liga antes a
+fonte (llama.cpp do laboratório se `LLM_MODEL` estiver escolhido, ou um servidor local), espera o
+`/v1/models`, `hermes config set model.provider custom` + `model.base_url` + `model.default`, e
+`systemd-run --user --unit=numapilot-agent-hermes … hermes gateway run --external-supervisor --listen
+127.0.0.1:9120` (Restart=on-failure, 78 não reinicia). Escolhas em `~/.config/gfx906-lab/agent.toml`.
+Desligar não desliga o modelo. Falta: instalar e testar num PC de verdade (notebook com o Qwen4 do
+Strata/llama.cpp).

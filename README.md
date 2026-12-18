@@ -416,6 +416,13 @@ and Resizable BAR.
   nothing starts with the PC. "Fills the card" turns the others like it off first. CLI:
   `numapilot local-server list|on NAME|off NAME|remove NAME|add NAME --port PORT --command COMMAND
   [--about TEXT] [--exclusive]`.
+- **AI agent** (AI server tab, below the local servers): [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+  (Nous Research, MIT) on one of this PC's LLMs, the llama.cpp AI server or a local server. The
+  button turns the chosen model on first if it is off, points Hermes at it (`hermes config set`,
+  custom OpenAI-compatible endpoint) and runs its gateway as a transient user unit (web page on
+  :9120, also a "terminal" button); it never starts with the PC, and turning it off leaves the model
+  on. "Install" runs the official installer in a terminal. Use a model with tool calling (Qwen 4,
+  Gemma 4...). CLI: `numapilot agent status|install|on [SOURCE]|off|log|sources`.
 - **Streaming**: turns on Sunshine and picks the GPU and the encoder (VA-API, NVENC, Quick Sync or
   software).
 
